@@ -1,0 +1,24 @@
+.env
+.env.*
+!.env.example
+accounts.json
+.igrolab-auth-*
+published-games.json
+messenger-data.json
+*.json.tmp
+game-covers/
+profile-avatars/
+node_modules/
+.go-cache/
+/auth-service
+/auth-service.exe
+/android/build/
+*.p12
+*.jks
+
+world-v4.sqlite*
+
+drafts.sqlite*
+game-budget.sqlite*
+
+/public/Telegram Desktop/

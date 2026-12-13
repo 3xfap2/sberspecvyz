@@ -1,0 +1,27 @@
+package main
+
+import (
+ "crypto/rand"
+ "encoding/json"
+ "fmt"
+ "os"
+ "testing"
+ "time"
+)
+
+// Temporary Go fixture only. Model 10 minutes of registrations before the burst.
+func TestLocalPlayers(t *testing.T) {
+ w, err := load("accounts.json")
+ if err != nil { t.Fatal(err) }
+ start := time.Now().Add(-10*time.Minute)
+ tokens := []string{}
+ for i:=0; i<100; i++ {
+  when := start.Add(time.Duration(i/10)*time.Minute)
+  res := w.handle(request{Action:"register",Login:fmt.Sprintf("WorldFox%03d",i),Password:rand.Text(),Address:"127.0.0.1"},when)
+  if res.Status!=200 { t.Fatalf("registration %d: %d",i,res.Status) }
+  tokens=append(tokens,res.Token)
+ }
+ data,err:=json.Marshal(tokens)
+ if err!=nil { t.Fatal(err) }
+ if err=os.WriteFile("sessions.json",data,0600); err!=nil { t.Fatal(err) }
+}

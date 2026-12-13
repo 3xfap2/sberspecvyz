@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: igrolab
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: IGROLAB_FREE_DEMO
+        value: "1"
+      - key: LLM_BASE_URL
+        value: https://api.proxyapi.ru/v1
+      - key: LLM_MODEL
+        value: openai/gpt-6.3-astra

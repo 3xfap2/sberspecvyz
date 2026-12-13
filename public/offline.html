@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Игролаб · Без сети</title>
+  <link rel="stylesheet" href="./design.css">
+  <link rel="stylesheet" href="./offline.css">
+  <script type="module" src="./landscape.mjs"></script>
+</head>
+<body>
+  <main>
+    <header><strong>Игролаб<span>.</span></strong><button id="gameSound" type="button">Звук</button></header>
+    <section id="studio">
+      <small>Без сети · Без ИИ</small>
+      <h1>Собери приключение</h1>
+      <p>Выбери до трёх заданий — мы свяжем их одной историей. Можешь описать героя и место своими словами.</p>
+      <form>
+        <textarea required maxlength="300" aria-label="Идея игры" placeholder="Например, панда играет в футбол и строит мост"></textarea>
+        <p id="story" hidden></p>
+        <label>Сложность <select id="difficulty"><option value="easy">Лёгкая</option><option value="normal" selected>Обычная</option><option value="hard">Сложная</option></select></label>
+        <button id="start">Создать игру</button>
+        <p id="feedback" role="status"></p>
+        <div id="options"></div>
+      </form>
+      <h2>Последние игры</h2><div id="recent"></div>
+      <footer><button id="connect">В онлайн-студию</button> <a href="./credits.html">Авторы 3D</a></footer>
+    </section>
+  </main>
+  <section id="game" hidden>
+    <header><button id="back">Назад</button><b id="title"></b><button id="restart">Заново</button></header>
+    <div class="quest-stage">
+      <canvas id="questCanvas" aria-label="Игровая сцена"></canvas>
+      <div id="questControls" class="quest-controls">
+        <button data-direction="up" aria-label="Вперёд">↑</button><button data-direction="left" aria-label="Влево">←</button>
+        <button data-direction="down" aria-label="Назад">↓</button><button data-direction="right" aria-label="Вправо">→</button>
+      </div>
+      <p id="questStatus" role="status"></p>
+    </div>
+    <p id="goal"></p>
+    <div id="questViewControls" hidden></div><div id="programEdit" hidden></div>
+  </section>
+  <script src="./device.js"></script>
+  <script src="./music.js"></script>
+  <script type="module" src="./offline.mjs"></script>
+  <dialog id="removeGame" aria-label="Удаление игры">
+    <p>Удалить игру «<strong></strong>»?</p>
+    <form method="dialog"><button autofocus>Отмена</button> <button value="remove">Удалить игру</button></form>
+  </dialog>
+</body></html>

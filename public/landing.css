@@ -1,0 +1,158 @@
+/* Главная страница */
+#screen-landing {
+  --container-max: calc(1140px + 2 * var(--gutter));
+  --section-y: clamp(36px, 4.1vw, 64px);
+  background: white;
+}
+body:has(#screen-landing.is-active) .site-header { background: white; }
+body:has(#screen-landing.is-active) .header-inner { max-width: calc(1140px + 2 * var(--gutter)); }
+body:has(#screen-landing.is-active) .project-nav-link:hover { color: var(--accent); background: #f0edff; }
+.header-entry.btn.btn--outline { color: #4e34c5; background: #f0edff; border-color: #dcd5ff; box-shadow: 0 3px #dcd5ff; }
+#screen-landing .hero-section {
+  display: block;
+  background: linear-gradient(#e9faff, #75e4fb 40%);
+  min-height: 0;
+  padding: clamp(38px, 3.8vw, 66px) 0 0;
+}
+.hero-section::before { content: none; }
+.hero-title { font-size: clamp(44px, 4.95vw, 76px); line-height: 1.09; }
+.hero-title span { position: relative; display: inline-block; isolation: isolate; color: var(--accent); }
+.hero-title svg { position: absolute; width: 103%; left: -1.5%; bottom: -12%; height: 15%; z-index: -1; }
+.hero-lead { max-width: 57ch; margin-top: 21px; color: var(--ink); text-wrap: balance; }
+.hero-actions { width: auto; margin: 22px auto 0; gap: 16px; }
+.hero-actions .btn--outline { color: #3924b3; border-color: #fff; box-shadow: 0 4px #86bfeb; }
+.landing-race { display: block; width: 100%; height: auto; margin-top: 14px; mask-image: linear-gradient(transparent, black 6%); }
+#screen-landing .section { background: white; border: 0; }
+#screen-landing .section-title, #studio .studio-title {
+  font-size: clamp(32px, 3.4vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+#screen-landing .section-head { margin-bottom: 28px; max-width: none; }
+#how-it-works .steps-grid { gap: 20px; }
+#how-it-works .step-card { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 0; border: 0; padding: 0 0 23px; border-radius: 26px; background: #f4f4fa; overflow: hidden; }
+.step-card::before {
+  content: "";
+  display: block;
+  grid-column: 1 / -1;
+  aspect-ratio: 1.75;
+  margin-bottom: 18px;
+  background: url(./assets/landing-worlds.webp) center top / 114% 201% no-repeat;
+}
+.step-card:nth-child(2)::before { background-position: center bottom; }
+.step-card:nth-child(3)::before { background: url(./assets/landing-race.webp) center / cover; }
+#how-it-works .step-num { margin: 0 8px 0 20px; color: var(--accent); align-self: center; }
+#how-it-works .step-title { padding-right: 12px; line-height: 1.18; font-size: clamp(18px, 1.75vw, 24px); letter-spacing: -.035em; }
+#how-it-works .step-text { grid-column: 1 / -1; margin: 8px 20px 0; }
+#screen-landing #studio { padding-block: 0; }
+#studio .studio-card {
+  background: linear-gradient(115deg, #f3efff, #d5c7ff);
+  border: none;
+  box-shadow: none;
+  border-radius: 34px;
+  grid-template-areas: 'title form' 'sub form' 'fox form' 'fox chips';
+  grid-template-rows: auto auto auto 1fr;
+  padding: clamp(26px, 4vw, 58px);
+  gap: 14px 5%;
+}
+#studio .studio-title { max-width: 16ch; }
+.island-fox { grid-area: fox; display: block; width: 60%; max-width: 235px; height: auto; align-self: end; justify-self: center; margin-bottom: -18px; mask-image: radial-gradient(ellipse, black 62%, transparent 76%); }
+#studio .prompt-shell { background: white; border-color: #cdc4f9; }
+#studio .prompt-shell:focus-within { border-color: var(--accent); }
+#studio .studio-feedback:empty, #studio .voice-status:empty { display: none; }
+#studio .chips-block { border-color: #c3b4f7; }
+#studio .prompt-chip { background: #ffffffed; border-color: #dad3fd; box-shadow: 0 3px #c5bafa; }
+#studio .prompt-chip:hover { background: #f5f2ff; }
+#screen-landing #for-parents { padding-block: 0; }
+#for-parents .parents-box { background: linear-gradient(115deg, #ecfaff, #d5f4ff); border: none; box-shadow: none; border-radius: 32px; }
+#for-parents .parent-point { border-color: #b6dce9; }
+
+.auth-scenery { background-color: #bfcfff; background-blend-mode: luminosity; }
+
+/* На одной дорожке остаются и примеры, и игры из каталога. */
+#screen-landing #arcade { overflow: clip; }
+#arcade .section-head { text-align: center; }
+.showcase-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+.showcase-stage > div { display: contents; }
+.showcase-stage .game-card {
+  grid-area: 1 / 1;
+  width: 42.8%;
+  max-width: 540px;
+  padding: 10px 10px 20px;
+  border: 1px solid #e1def7;
+  border-radius: 26px;
+  background: white;
+  gap: 13px;
+  text-align: center;
+  box-shadow: 0 5px #e6e3fc, 0 15px 32px #3821ac12;
+  transform: translateX(0) scale(1);
+  transition: transform .45s cubic-bezier(.22,.74,.19,1), opacity .3s, box-shadow .22s, var(--button-zoom);
+  -webkit-tap-highlight-color: transparent;
+}
+.showcase-stage .game-card[data-place="center"] { z-index: 2; }
+.showcase-stage .game-card[data-place="off"] { display: none; }
+.showcase-stage [data-place="left"] { transform: translateX(-87%) scale(.66); }
+.showcase-stage [data-place="right"] { transform: translateX(87%) scale(.66); }
+.showcase-stage .game-slot, .showcase-stage .published-cover { width: 100%; aspect-ratio: 1.75; border-radius: 17px; }
+.showcase-stage .game-meta { width: 100%; padding-inline: 8px; overflow-wrap: anywhere; }
+.showcase-stage .game-title { line-height: 1.15; letter-spacing: -.03em; }
+.showcase-stage .game-author { color: #583ed0; font-weight: 650; }
+.showcase-stage .game-story { font-size: 16px; line-height: 1.4; color: var(--ink-body); margin: 4px auto 0; max-width: 45ch; text-wrap: balance; }
+.showcase-stage .game-card:not([data-place="center"]) .game-story { display: none; }
+.showcase-controls { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 28px; }
+.showcase-controls .btn { padding: 0; width: 50px; color: var(--accent); }
+.showcase-controls .btn:hover { background: var(--accent-soft); }
+.showcase-controls svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+#slideCount { min-width: 68px; text-align: center; color: #494479; font-weight: 750; font-variant-numeric: tabular-nums; }
+#catalogFeedback:not(:empty) { text-align: center; padding-top: 16px; }
+@media (max-width: 940px) {
+  #studio .studio-card { grid-template-columns: 1fr; grid-template-areas: 'title' 'sub' 'form' 'chips'; grid-template-rows: auto; }
+  #studio .studio-title, #studio .studio-sub { max-width: 72%; }
+  #studio .island-fox { grid-area: title / 1 / sub / 2; width: 25%; height: 100%; object-fit: contain; margin: 0; justify-self: end; }
+  #how-it-works .steps-grid { gap: 12px; }
+  #how-it-works .step-num { margin-left: 12px; margin-right: 4px; }
+  #how-it-works .step-text { margin-inline: 12px; font-size: 15px; }
+  .showcase-stage .game-card { width: 43.5%; }
+  .showcase-stage .game-card:not([data-place='center']) .game-title { font-size: 22px; }
+}
+@media (max-width: 760px) {
+  .hero-title { font-size: clamp(34px, 9.8vw, 53px); }
+  .hero-title span { display: table; margin: auto; }
+  .hero-lead { max-width: 38ch; font-size: 17px; margin-top: 18px; }
+  .hero-actions { flex-direction: row; gap: 10px; }
+  .hero-actions .btn { width: auto; min-height: 49px; padding-inline: 10px; font-size: 15px; }
+  .landing-race { width: 149%; max-width: none; margin: 24px 0 0 -24.5%; }
+  #how-it-works .steps-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  #how-it-works .step-num { margin-left: 18px; }
+  #how-it-works .step-title { font-size: 22px; }
+  #how-it-works .step-text { margin-inline: 18px; max-width: none; font-size: 16px; }
+  #studio .studio-card { padding: 24px 16px; border-radius: 24px; }
+  #studio .studio-title { font-size: 29px; }
+  #studio .studio-sub { font-size: 16px; }
+  #studio .prompt-actions .btn { font-size: 14px; padding-inline: 4px; white-space: normal; }
+  #studio .prompt-chip { white-space: normal; text-align: left; }
+  .showcase-stage [data-place="left"] { transform: translateX(-85%) scale(.66); }
+  .showcase-stage [data-place="right"] { transform: translateX(85%) scale(.66); }
+  .showcase-stage .game-card { width: 76%; padding: 7px 7px 15px; gap: 12px; border-radius: 22px; }
+  .showcase-stage .game-title { font-size: 21px; }
+  .showcase-stage .game-story { font-size: 15px; }
+  .showcase-stage .game-slot, .showcase-stage .published-cover { aspect-ratio: 1.45; }
+  .showcase-stage .game-card:not([data-place="center"]) { gap: 0; padding-bottom: 7px; }
+  .showcase-stage .game-card:not([data-place="center"]) .game-meta { display: none; }
+}
+@media (max-width: 375px) {
+  .hero-actions .btn { padding-inline: 6px; font-size: 14px; }
+  .hero-actions .btn-arrow, #studio .btn-arrow { display: none; }
+  #studio .studio-title { font-size: 25px; }
+  #studio .studio-sub { max-width: none; }
+  #studio .island-fox { grid-area: title; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase-stage .game-card { transition: none; }
+}

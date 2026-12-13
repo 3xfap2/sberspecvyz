@@ -1,0 +1,118 @@
+import {createProgram} from './game-program.mjs';
+import {worldSchema} from './procedural.mjs';
+import {stageTasks,savedMissions,chapterMission} from './missions.mjs';
+import {football} from './match.mjs';
+
+// Each row supplies the supporting activities for a story about the requested one.
+const stories={
+  detective:'maze lantern trade town',clinic:'pets garden delivery town',
+  delivery:'traffic parking bridge town',pizza:'garden cafe delivery town',lighthouse:'trade bridge solar lantern',
+  town:'bridge traffic delivery garden',chase:'pets garden maze bridge',melody:'lantern solar delivery cafe',
+  volcano:'bridge rescue solar maze',garden:'pets town pizza delivery',parking:'traffic delivery town bridge',
+  rescue:'solar lighthouse bridge maze',cafe:'garden pizza delivery solar',fish:'trade lighthouse bridge rescue',
+  bridge:'town trade maze lighthouse',trade:'fish lighthouse bridge town',maze:'lantern bridge trade rescue',
+  lantern:'solar maze melody town',pets:'garden chase bridge town',solar:'rescue lighthouse lantern bridge',
+  traffic:'parking town bridge delivery'
+};
+// Only catalogue keys and validated narrative text may reach the scene builder.
+export function parseStages(raw,allowedText){
+  if(!Array.isArray(raw)||raw.length<1||raw.length>4)throw Error('После своей программы добавь от 1 до 4 этапов');
+  const seen=new Set();
+  return raw.map(({tasks,story,time,weather},i)=>{
+    if(!Array.isArray(tasks)||!tasks.length||tasks.length>3||new Set(tasks).size!==tasks.length||
+       tasks.some(k=>typeof k!=='string'||!Object.hasOwn(stageTasks,k)))throw Error('В этапе от 1 до 3 разных заданий из stageTasks');
+    if(tasks.includes('football')&&(tasks.length!==1||i!==raw.length-1))throw Error('Футбольный матч должен быть отдельным последним этапом');
+    if(!allowedText(story,100)||!worldSchema.properties.time.enum.includes(time)||
+       !worldSchema.properties.weather.enum.includes(weather))throw Error('Проверь описание, время и погоду этапа');
+    const key=tasks.join(',');
+    if(seen.has(key))throw Error('Не повторяй одинаковые этапы');
+    seen.add(key);
+    return {tasks:[...tasks],story,time,weather};
+  });
+}
+export function seasonFor(game){
+  if(game?.stages)return 'campaign';
+  if(!game?.program)return;
+  const keys=savedMissions(game);
+  if(keys.length)return keys.length===1&&keys[0]==='football'?'match':'festival';
+  if(game.program.code.startsWith('let stage=0, served=0, ready=0;'))return 'festival';
+}
+
+export function prepareSeason(game){
+  const season=seasonFor(game);
+  if(!season)return game;
+  return {...game,season,...(season==='match'?{title:'Большой матч · 3 на 3',story:'Два тайма по минуте. Забей больше голов в красные ворота.'}:{})};
+}
+
+export function routeFor(spec){
+  if(spec.season==='campaign')return [null,...spec.stages.map(s=>s.tasks[0]==='football'?'match':s.tasks)];
+  if(spec.season==='match')return ['match'];
+  const keys=savedMissions(spec);
+  if(keys.includes('football'))return [null,'match'];
+  const main=keys[0]||'pizza';
+  const rest=stories[main].split(' ').filter(k=>!keys.includes(k));
+  const [a,b,c,d]=[...rest,...keys.slice(1)];
+  if(keys.length===3)return [null,[a,main,b],[keys[1],rest[2]||a,keys[2]],[b,keys[2],main],[keys[1],main,a]];
+  return [null,[a,main,b],[b,c,main],[main,d,a],[c,keys[1]||a,main]];
+}
+
+// One journal covers all stages, including the deliberate button press between them.
+export function createRun(spec,allowedText){
+  if(!spec.season)return createProgram(spec.program.code,allowedText);
+  const routes=routeFor(spec);
+  let inner,total=0;
+  // Both server replay and the renderer receive the same input on the transition frame.
+  const first=savedMissions(spec)[0];
+  const fork=first==='clinic'?['garden','pets']:first==='detective'?['lantern','maze']:null;
+  let detour=false;
+  const run={index:0,
+    get fork(){return run.waiting&&run.index===0&&routes.length===5&&fork;},
+    rounds:routes.length,waiting:false,
+    get objects(){return inner.objects;},get assets(){return inner.assets;},get radius(){return inner.radius;},
+    get state(){return inner.state;},get match(){return inner.match;},get board(){return inner.board;},
+    get focus(){return inner.focus;},get inReach(){return inner.inReach;},
+    get score(){return total+inner.score;},get ended(){return run.waiting?'':inner.ended;},set ended(value){inner.ended=value;},set hint(value){inner.hint=value;},
+    get hint(){
+      if(run.fork)return 'Этап пройден! Выбери, куда отправиться дальше.';
+      if(run.waiting)return 'Этап пройден! Нажми «Дальше» для продолжения.';
+      if(inner.match||routes.length===1)return inner.hint;
+      return 'Этап '+(run.index+1)+'/'+routes.length+' · '+inner.hint;
+    },
+    step(dx,dz,action,dt){
+      if(run.waiting){
+        if(!action)return;
+        if(run.fork&&dx<-.9){
+          detour=true;
+          routes[1]=[fork[0],first,fork[1]];
+        }
+        total+=inner.score;run.index++;begin();
+        return;
+      }
+      inner.step(dx,dz,action,dt);
+      if(inner.ended==='win'&&run.index+1<routes.length)run.waiting=true;
+    }
+  };
+  function begin(){
+    run.waiting=false;
+    const route=routes[run.index];
+    const stage=spec.stages?.[run.index-1];
+    if(route==='match'){
+      inner=football(spec.difficulty,spec.world.seed);
+      if(stage&&spec.robotTeam)for(const o of inner.objects.values())if(o.team===-1&&o.model==='buddy')o.model='robot';
+      run.stage={...spec,story:'Ты за синих. Удар в красные ворота, назад + удар — пас',program:{test:[{to:'m0_ball',press:true}]}};
+    }else{
+      run.stage=route?chapterMission(spec,route,run.index):spec;
+      if(detour&&run.index>0){
+        const story=first==='clinic'?'Ты вырастил корм для питомника. Помоги остальным зверятам!':'На свет фонарей вышел свидетель. Найди улики и пройди лабиринт!';
+        run.stage={...run.stage,story:run.index===1?story:run.stage.story,
+          world:{...run.stage.world,time:first==='clinic'?'day':'night'}};
+      }
+      inner=createProgram(run.stage.program.code,allowedText);
+    }
+    if(stage){
+      const {time,weather,story}=stage;
+      run.stage={...run.stage,world:{...run.stage.world,time,weather},story:inner.match?story+' · Назад + удар — пас':story};
+    }
+  }
+  begin();return run;
+}

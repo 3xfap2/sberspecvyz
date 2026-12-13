@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src 'none';base-uri 'none'">
+<title>Игролаб · Три главы одного мира</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#192f31;font:16px/1.45 'Segoe UI',sans-serif}main{max-width:1180px;width:94%;margin:auto;padding:22px 0 40px}header,.row,.brand,.controls,nav{display:flex;align-items:center;gap:14px}header,.row{justify-content:space-between}header{border-bottom:1px solid #ccd3cb;padding-bottom:16px}.brand{font-size:23px;font-weight:800;letter-spacing:-1px}.logo{background:#1b4642;border-radius:12px;padding:7px;transform:rotate(-6deg)}small,.meta{color:#536865;font-size:13px}.eyebrow{font:bold 12px monospace;letter-spacing:1px;text-transform:uppercase}.pill{background:#e2edde;color:#275c43;border-radius:18px;padding:7px 12px;font-weight:650;font-size:13px}
+h1{font-size:clamp(29px,4.3vw,54px);line-height:1.04;letter-spacing:-.05em;margin:28px 0 10px}p{margin:6px 0 14px}h2{font-size:23px;letter-spacing:-.04em;margin:0}button{color:inherit;cursor:pointer;font:inherit;font-weight:650;border:1px solid #cdd6cc;border-radius:14px;background:#fffefa;padding:12px 15px}nav{gap:10px;margin:22px 0 14px}nav button{flex:1;text-align:left;display:flex;align-items:center;gap:12px}nav button[aria-pressed=true]{background:#1e4743;color:white;border-color:#1e4743}button:hover{border-color:#1e4743}button:focus-visible,input:focus-visible{outline:3px solid #cd7629;outline-offset:3px}.num{font:bold 14px monospace;background:#dfeadf;color:#204c3e;border-radius:10px;padding:8px}nav button:nth-child(2) .num{background:#dfdefa;color:#47417c}nav button:last-child .num{background:#f9ddbd;color:#70422b}.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:15px}article,details{background:#fffefa;border:1px solid #dfe1d9;border-radius:22px;padding:21px;min-width:0}.map{position:relative;background:#173c3b;border-color:#173c3b;color:white;overflow:hidden}.map small{color:#ccdfd6}.map svg{width:100%;display:block;max-height:300px;margin:10px 0}.map .eyebrow{color:#bee2cb}.controls button{padding:9px 14px;color:#183a36;background:#d6edac;border:0;min-width:106px}.controls input{min-width:35px;flex:1;accent-color:#d6edac}.controls output{font:13px monospace;white-space:nowrap}strong{font-variant-numeric:tabular-nums}#score{font-weight:700;color:#d6edac}.metric{margin:14px 0}.metric .row{font-size:14px}.track{height:8px;border-radius:9px;background:#ebeee9;margin-top:6px}.fill{height:100%;border-radius:8px;background:#478876}.warn{color:#96441d;background:#ffead6}.notice{font-size:14px;background:#eef3e5;padding:13px;border-radius:13px;margin:17px 0 0}.notice.warn{background:#ffead6}#advice{font-size:15px;color:#475c5a;min-height:44px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}.cards b{display:block;font-size:22px;margin-top:6px;letter-spacing:-.03em}.cards p{font-size:14px;margin-bottom:0}.cards article{padding:17px 20px}.cards article:nth-child(2){background:#e8e7f7}.cards article:last-child{background:#fae9ce}summary{cursor:pointer;font-weight:650}details{font-size:14px;padding:16px 21px}pre{max-height:270px;overflow:auto;background:#edf0ea;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px}footer{margin-top:16px}#legend{margin-top:9px;display:block}
+@media(max-width:840px){.grid,.cards{grid-template-columns:1fr}nav{align-items:stretch}nav button{flex-direction:column;align-items:flex-start;padding:10px;gap:5px;font-size:14px}.cards{gap:8px}article{padding:15px}header{flex-wrap:wrap}.controls{gap:6px}.controls button{min-width:76px;padding:9px;font-size:13px}.controls output{font-size:11px}nav{gap:5px}.metric .row{font-size:13px}.brand{font-size:21px}}
+</style>
+<main>
+<header><div class="brand"><svg class="logo" width="38" height="38" viewBox="0 0 24 24"><path d="M2 5h20v14H2z" fill="#d9edae" rx="4"/><path d="M5 12h6M8 9v6" stroke="#1b4642" stroke-width="2"/><circle cx="16" cy="13" r="1.5" fill="#1b4642"/><circle cx="19" cy="10" r="1.5" fill="#1b4642"/></svg>Игролаб</div><span class="pill">Запись локального прогона · 651 Studio</span></header>
+<h1>Три главы одного мира</h1>
+<p>Пройдите по следам игрока. Сравните четыре способа пройти каждую главу и посмотрите, что запомнил мир.</p>
+<nav id="tabs" aria-label="Выберите главу"></nav>
+<section class="grid">
+<article class="map">
+<div class="row"><span class="eyebrow">Маршрут игрока</span><span id="score"></span></div>
+<svg viewBox="0 0 540 286" role="img" aria-label="Траектория игрока в координатах игры">
+<defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.1" fill="#54807a"/></pattern></defs>
+<rect width="540" height="286" rx="14" fill="#214b47"/><rect width="540" height="286" rx="14" fill="url(#dots)"/>
+<polyline id="route" stroke="#8eb1a6" stroke-width="3" stroke-dasharray="6 6" fill="none"/>
+<polyline id="progress" stroke="#d6edac" stroke-width="4" fill="none" stroke-linejoin="round"/>
+<g id="pins"></g>
+<g id="player"><circle r="17" fill="#f3b46e" opacity=".3"/><circle r="9" stroke="#fff4df" stroke-width="3" fill="#ef984f"/></g>
+</svg>
+<div class="controls"><button id="play">Повторить</button><input id="seek" type="range" min="0" aria-label="Такт игры"><output id="clock"></output></div>
+<small id="legend"></small>
+</article>
+<article>
+<div class="row"><h2>Проверка игры</h2><span class="pill" id="wins"></span></div>
+<p id="advice"></p><div id="runs"></div>
+<div class="notice" id="notice"></div>
+</article>
+</section>
+<section class="cards">
+<article><span class="eyebrow">Помощь на кухне</span><b id="delay"></b><p>После четырёх падений в тестовом событии игрок принял помощь у печи. В других местах задержка прежняя.</p></article>
+<article><span class="eyebrow">Перезапуск сервера</span><b id="resume"></b><p>Пакет отправили повторно. Сервер вернул сохранённое состояние и сохранил один значок за помощь.</p></article>
+<article><span class="eyebrow">Память этой главы</span><b id="camp"></b><p id="greeting"></p></article>
+</section>
+<details><summary>Как проверяли · Данные сервера и ограничения</summary>
+<p>Штатный сервер Node.js, проверка сессии Go и временная SQLite. Первая глава получена через локальный режим game-specs. Для двух других глав использованы подготовленные сценарии с локальной заменой ответов OpenRouter в writeGame. Платных вызовов не было.</p>
+<p>На схеме показан путь по X и Z, рассчитанный по командам интерпретатора. Линия и очки воспроизводят запись. Приём команд сервером проверен в середине и на финише. Это автономный отчёт без сетевого подключения. Время в таблице измерено внутри игры.</p>
+<pre id="proof"></pre></details>
+<footer class="meta">Игролаб · Демонстрация серверного модуля · Данные тестовых пользователей обезличены</footer>
+</main>
+<script>
+const data=/*RESULT*/null;
+const el=id=>document.getElementById(id);
+const names=[['Помидоры','Печь','Стол'],['Семечко','Вода','Сад'],['Огонёк','Маяк']];
+const seconds=n=>n.toFixed(2).replace('.',',')+' с';
+let timer,chapter,path;
+const tabs=data.chapters.map((c,i)=>{
+ const b=document.createElement('button'),num=document.createElement('span');
+ num.textContent='0'+(i+1);num.className='num';b.append(num,c.title);b.onclick=()=>select(i);el('tabs').append(b);return b
+});
+function stop(){clearInterval(timer);timer=null;el('play').textContent=+el('seek').value===path.length-1?'Повторить':'Продолжить'}
+function draw(n){
+ el('seek').value=n;el('progress').setAttribute('points',path.slice(0,n+1).join(' '));
+ el('player').setAttribute('transform','translate('+path[n]+')');
+ el('clock').textContent=seconds(n/20)+' / '+seconds((path.length-1)/20);
+ el('score').textContent='Очки · '+(n?chapter.points[n-1][2]:0);
+}
+function select(i){
+ chapter=data.chapters[i];tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ const coords=[[0,0],...chapter.points],all=coords.concat(chapter.targets);
+ const xs=all.map(p=>p[0]),zs=all.map(p=>p[1]),mid=a=>(Math.min(...a)+Math.max(...a))/2;
+ const scale=Math.min(395/(Math.max(...xs)-Math.min(...xs)||1),188/(Math.max(...zs)-Math.min(...zs)||1));
+ const xy=([x,z])=>[+(270+(x-mid(xs))*scale).toFixed(2),+(151-(z-mid(zs))*scale).toFixed(2)];
+ path=coords.map(xy);el('route').setAttribute('points',path.join(' '));
+ el('pins').innerHTML=[[0,0],...chapter.targets].map((p,j)=>{
+   const [x,y]=xy(p);return '<g transform="translate('+x+' '+y+')"><circle r="10" fill="#ecf1dc" stroke="#194442" stroke-width="3"/><text text-anchor="middle" y="'+(j?-18:28)+'" fill="white" style="font:600 16px Segoe UI,sans-serif;paint-order:stroke;stroke:#214b47;stroke-width:5px">'+(j?names[i][j-1]:'Старт')+'</text></g>'
+ }).join('');
+ el('seek').max=path.length-1;draw(path.length-1);stop();
+ el('legend').textContent='Глава '+(i+1)+' · '+chapter.points.length+' тактов · '+chapter.score+' очков на финише';
+ el('wins').textContent=chapter.report.wins+' из 4';el('wins').classList.toggle('warn',chapter.report.wins<4);
+ el('advice').textContent=chapter.story;
+ const longest=Math.max(...chapter.report.runs.map(r=>r.seconds));
+ el('runs').innerHTML=chapter.report.runs.map((r,j)=>{
+  const win=r.outcome==='win';return '<div class="metric"><div class="row"><span>'+['Эталонный путь','Плавное движение','Пауза перед целью','Уход в сторону'][j]+'</span><strong>'+(win?'Победа':'Поражение')+' · '+seconds(r.seconds)+'</strong></div><div class="track"><div class="fill" style="width:'+100*r.seconds/longest+'%;background:'+(win?'#478876':'#da8745')+'"></div></div></div>'
+ }).join('');
+ el('notice').classList.toggle('warn',chapter.report.wins<4);
+ el('notice').textContent=chapter.report.wins<4?'Пауза в 0,6 с перед каждой целью привела к проигрышу. Стоит увеличить время до прилива.':'Все четыре стратегии привели к победе. Совет наставника: «'+chapter.advice+'»';
+ el('camp').textContent=chapter.camp.landmarks.map(l=>l.title).join(' + ')||'Первое знакомство';
+ el('greeting').textContent=chapter.camp.greeting+' Доверие в конце главы: '+chapter.trust+'.';
+ const {points,...info}=chapter;el('proof').textContent=JSON.stringify({checks:data.checks,chapter:info},null,2)
+}
+el('seek').oninput=e=>{draw(+e.target.value);stop()};
+el('play').onclick=()=>{
+ if(timer){stop();return}
+ if(+el('seek').value===path.length-1)draw(0);
+ el('play').textContent='Пауза';
+ timer=setInterval(()=>{const n=+el('seek').value+1;draw(n);if(n>=path.length-1)stop()},50)
+};
+el('delay').textContent=data.checks.delay.join(' → ')+' секунд';
+el('resume').textContent='Такт '+data.checks.recovery.steps+' · 1 награда';
+select(0);
+</script></html>

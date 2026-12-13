@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Игролаб · пять минут на собственную игру</title>
+<style>
+@font-face{font-family:Lab;src:url(../public/assets/nunito-cyrillic-wght-normal.woff2);font-weight:200 1000}
+@font-face{font-family:Lab;src:url(../public/assets/nunito-latin-wght-normal.woff2);font-weight:200 1000;unicode-range:U+0000-00FF}
+*{box-sizing:border-box}html{scroll-snap-type:y mandatory}body{margin:0;color:#141f48;background:#f6f7ff;font:650 clamp(18px,1.7vw,32px)/1.4 Lab,Arial,sans-serif}
+section{min-height:100svh;scroll-snap-align:start;display:grid;align-content:center;padding:5vw 6vw;gap:3vw;position:relative}
+section:nth-child(odd){background:#ebe9ff}header{color:#5630d9;font-weight:950;display:flex;align-items:center;gap:.45em}header img{width:1.55em}header span{margin-left:auto;font-size:.8em}
+h1,h2,p,figure{margin:0}h1,h2{font-weight:1000;line-height:1.04;letter-spacing:-.03em;text-wrap:balance}h1{font-size:4.7vw}h2{font-size:3.85vw}p{margin-top:1.2em;max-width:62ch}b{color:#5630d9}
+main,article{display:grid;grid-template-columns:40fr 60fr;gap:3vw;align-items:center}
+article{grid-template-columns:1fr 1fr}figure img,main>img{width:100%;display:block;border-radius:1.3vw;box-shadow:0 .4vw #d8d6f4}figcaption{margin-top:.7em}
+ol{display:grid;grid-template-columns:repeat(4,1fr);gap:1.1em;padding:0;list-style:none}li{border-top:5px solid #6739ed;padding-top:.7em}li b{display:block;font-weight:950;margin-bottom:.65em}
+strong{font-size:3em;display:block;font-weight:1000;line-height:1.1}
+@media screen and (max-aspect-ratio:1/1){main,article{grid-template-columns:1fr}ol{grid-template-columns:1fr 1fr}h1,h2{font-size:8vw}html{scroll-snap-type:y proximity}}
+@page{size:1280px 720px;margin:0}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}section{height:720px;min-height:0;break-inside:avoid;break-after:page;padding:4vw 6vw}section:last-child{break-after:auto}}
+</style>
+<body>
+<section>
+<header><img src="../public/logo-mark.png" alt="">Игролаб<span>01 / 05</span></header>
+<main><div><h1>«А можно я сам придумаю игру?»</h1><p>Дети 6–13 лет рассказывают идею, рисуют героя и проверяют свои правила в 3D.</p></div><img src="author-museum.png" alt="Нарисованный персонаж идёт по следам украденной картины"></main>
+</section>
+<section>
+<header><img src="../public/logo-mark.png" alt="">Студия<span>02 / 05</span></header>
+<main><div><h2>От фразы до первой сцены</h2><p><b>1.</b> «Я детектив в музее». Можно написать или надиктовать.</p><p><b>2.</b> Рисуем героя на сетке и выбираем сложность.</p><p><b>3.</b> Ищем улики, меняем игру и сохраняем версию.</p></div><img src="author-draw.png" alt="Рисование в студии"></main>
+</section>
+<section>
+<header><img src="../public/logo-mark.png" alt="">Игры на телефоне<span>03 / 05</span></header>
+<h2>Две идеи — разные правила</h2>
+<article><figure><img src="api-match.png" alt="Футбол с роботами"><figcaption><b>Матч 3 на 3.</b> Пас, удар, соперники и два тайма по минуте.</figcaption></figure><figure><img src="bridge-touch.png" alt="Мост через реку"><figcaption><b>Мост к башне.</b> Собери пролёты по порядку и перейди реку.</figcaption></figure></article>
+</section>
+<section>
+<header><img src="../public/logo-mark.png" alt="">Архитектура<span>04 / 05</span></header>
+<h2>Как идея становится игрой</h2>
+<ol><li><b>01 · Ввод</b>Сайт или Android на Kotlin передаёт фразу на сервер.</li><li><b>02 · Правила</b>Node.js вызывает OpenRouter или собирает задания локально. Go проверяет вход.</li><li><b>03 · Проверка</b>Сервер разбирает код, проверяет действия и пробует пройти маршрут.</li><li><b>04 · Запуск</b>Babylon.js рисует мир. SQLite хранит черновики и прогресс.</li></ol>
+<p>Ребёнок решает, когда опубликовать игру. Другой игрок может сделать собственную версию.</p>
+</section>
+<section>
+<header><img src="../public/logo-mark.png" alt="">Проверка прототипа<span>05 / 05</span></header>
+<h2>Что удалось проверить локально</h2>
+<ol><li><strong>207</strong>тестов модулей и API</li><li><strong>120</strong>программ из локальных запросов</li><li><strong>198</strong>прохождений с разной задержкой действий</li><li><strong>20</strong>заданий в мобильной эмуляции Edge</li></ol>
+<p>Облачные ответы имитировали. Осталось проверить реальную модель и физический телефон. <b>Давайте создадим игру вместе.</b></p>
+</section>
+</body></html>

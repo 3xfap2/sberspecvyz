@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test --test-isolation=none game.test.mjs valley.test.mjs expedition.test.mjs forge.test.mjs world/*.test.mjs world/demo/demo.test.mjs",
+    "balance": "node tools/balance.mjs",
+    "verify": "npm test && npm run balance && node browser-check.mjs --program --author && node tools/prompts.mjs --offline && node browser-check.mjs --program && node browser-check.mjs --audit && node browser-check.mjs --tour && node browser-check.mjs"
+  },
+  "dependencies": {
+    "redis": "6.4.0"
+  }
+}

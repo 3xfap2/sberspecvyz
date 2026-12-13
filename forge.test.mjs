@@ -1,0 +1,343 @@
+import dawn from './public/dawn.mjs';
+import { buildMissions } from './public/missions.mjs';
+import { districtAnimal } from './public/districts.mjs';
+import { heroNames } from './public/heroes.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { kitchenDemo, writeGame } from './forge.mjs';
+import { createProgram, verifyProgram } from './public/game-program.mjs';
+import { makeDemoGame, parseGame } from './game-spec.mjs';
+
+test('Игровая площадка, движение объектов, их размер и касание ограничены интерпретатором',()=>{
+  const code='function setup(){arena(60);spawn("a","ball",59,0,1);spawn("b","pad",60,0,1);resize("a",2);hint("Доедь до края");}function tick(){seek("a",70,0,10);if(touch("a","b",0.2))win("Готово!");}';
+  const g=createProgram(code);
+  assert.equal(g.radius,60);
+  assert.equal(g.objects.get('a').scale,2);
+  g.step(0,0,false,.05);
+  assert.equal(g.objects.get('a').x,59.5);
+  assert.equal(g.ended,'');
+  g.step(0,0,false,.05);
+  assert.equal(g.ended,'win');
+  assert.throws(()=>createProgram(code.replace('arena(60)','arena(61)')));
+  assert.throws(()=>createProgram(code.replace('70,0,10','70,0,21')).step(0,0,false,.05));
+  assert.throws(()=>createProgram(code.replace('resize("a",2)','resize("a",4)')));
+  const objects=Array.from({length:81},(_,i)=>'spawn("o'+i+'","ball",0,0,1);').join('');
+  assert.throws(()=>createProgram('function setup(){'+objects+'hint("Проверка");}function tick(){}'),/80/);
+});
+
+test('Праздник друзей связывает матч, приглашения и гостей в кафе',()=>{
+  const game=buildMissions('Футбол · Курьер · Кафе',null,'hard');
+  assert.match(game.story,/гола.*приглашения.*обед/);
+  const p=createProgram(game.program.code);
+  assert.equal(districtAnimal('space',p),null);
+  assert.equal(districtAnimal('forest',p),'hero_bunny');
+  const guests=[1,2,3].map(i=>p.objects.get('m2_guest'+i));
+  assert.ok(guests.every(g=>!g.visible));
+  function act(){
+    const {x,z}=p.focus;
+    Object.assign(p.state,{x,z});
+    p.step(0,0,false,.05);
+    assert.equal(p.inReach,p.focus);
+    p.step(0,0,true,.05);
+  }
+  for(let tries=0;tries<3&&p.focus.id==='m0_ball';tries++){
+    act();
+    for(let i=0;i<31;i++)p.step(0,0,false,.05);
+  }
+  assert.match(p.hint,/болельщиков/);
+  act();
+  for(let i=1;i<=3;i++){
+    assert.ok(guests.every(g=>!g.visible));
+    assert.ok(p.hint.includes('приглашение №'+i));
+    act();
+  }
+  p.step(0,0,false,.05);
+  assert.ok(guests.every(g=>g.visible));
+  assert.match(p.hint,/Три гостя/);
+  act();act();act();
+  assert.equal(p.ended,'win');
+  assert.match(p.hint,/Праздник/);
+});
+
+const demo=kitchenDemo('Пиццерия в городе',null,'normal');
+const example={
+  title:'Космическая стройка',theme:'space',hero:'robot',story:'Построй маяк и вернись к кораблю.',
+  code:`let fuel=0;
+function setup(){
+  spawn("ship","ring",0,3,2);
+  spawn("beacon","crystal",5,7,3);hide("beacon");
+  hint("Подойди к кольцу за энергией");focus("ship");
+}
+function tick(){
+ if(near("ship",1) && fuel==0){fuel=1;show("beacon");focus("beacon");}
+ if(fuel==1 && action && near("beacon",1)){fuel=2;lift("beacon",2);score(10);focus("ship");}
+ if(fuel==2 && near("ship",1))win("Готово!");
+}`,
+  test:['ship','beacon','ship'].map(to=>({to,press:to==='beacon',wait:0})),
+};
+function mock(responses){
+  const messages=[];
+  return {messages, key:'test',model:'fake',prompt:'Построй маяк в космосе',difficulty:'normal',router:{timeout:2000,retries:0},
+    async fetcher(url,options){
+      assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
+      const body=JSON.parse(options.body);
+      messages.push(JSON.parse(body.messages[1].content));
+      return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(responses.shift())}}]});
+    }};
+}
+test('Локальное исправление разделителей и анимации сохраняет строки, маршрут и результат игры',async()=>{
+  const ok={ok:true,reason:'да'};
+  const broken=example.code.replace('fuel=2;lift("beacon",2);score(10);','fuel=2 lift("beacon",12+t) resize("beacon",4) hint("a=1 focus(x)") score(10);');
+  assert.notEqual(broken,example.code);
+  const config=mock([{...example,code:broken},ok]);
+  const game=await writeGame(config);
+  assert.equal(config.messages.length,2);
+  assert.deepEqual(parseGame(game),game);
+  assert.match(game.program.code,/max\(-1,min\(12,12\+t\)\)/);
+  assert.ok(game.program.code.includes('hint("a=1 focus(x)")'));
+  assert.equal(game.program.code,config.messages[1].game.program.code);
+  assert.deepEqual(game.program.test,example.test);
+  const other=await writeGame(mock([example,ok]));
+  assert.notEqual(game.world.seed,other.world.seed);
+  const edit=mock([{...example,code:example.code.replace('score(10)','score(20)')},ok]);
+  const updated=await writeGame({...edit,prompt:'Дай 20 очков',current:game});
+  assert.equal(updated.world.seed,game.world.seed);
+  assert.match(updated.program.code,/score\(20\)/);
+  assert.match(game.program.code,/score\(10\)/);
+  assert.equal(await writeGame(mock([null,null])),null);
+});
+test('Часовщица. Локально восстанавливаются команды и два выхода за предел высоты',async()=>{
+  const code=dawn.program.code.replace('1+u*8.6','1+u*12').replace('3+u*7.7','3+u*13').replaceAll(';focus(', ' focus(');
+  assert.throws(()=>verifyProgram({...dawn.program,code}),SyntaxError);
+  const cfg=mock([{...example,code,test:dawn.program.test},{ok:true,reason:''}]);
+  const game=await writeGame({...cfg,longPlay:true});
+  assert.equal(cfg.messages.length,2);
+  assert.equal(verifyProgram(game.program).steps,17);
+  assert.equal(game.program.code.split('max(-1,min(12,').length-1,2);
+  assert.deepEqual(game.program.test,dawn.program.test);
+});
+
+test('Отказ рецензента и ошибки не вызывают второй заказ игры',async()=>{
+  for(const first of [null,{...example,code:'bad()'},{...example,code:example.code.replace('function setup(){','function setup(){arena(61);')},{...example,code:example.code.replace('score(10)','fetch("test")')}]){
+    const cfg=mock([first,example,{ok:true,reason:''}]);
+    assert.equal(await writeGame(cfg),null);
+    assert.equal(cfg.messages.length,1);
+  }
+  const rejected=mock([example,{ok:false,reason:'Добавь маяк'},example,{ok:true,reason:''}]);
+  assert.equal(await writeGame(rejected),null);
+  assert.equal(rejected.messages.length,2);
+  let calls=0;
+  const cfg=mock([]);
+  cfg.router.retries=2;
+  cfg.fetcher=async()=>{calls++;return new Response('',{status:504});};
+  await assert.rejects(writeGame(cfg),/Сервис генерации недоступен/);
+  assert.equal(calls,1);
+});
+
+test('Изоляция. Чужие вызовы, команды вне API, циклы, превышения лимита и невозможный маршрут',()=>{
+  for(const expr of ['document.title;', 'fetch("x");', 'while(1){}','tick();','this;', 'x=0;', 'let x=2;', 'hint("test"+"test");','score(1/0);','hint("test");'.repeat(500)]){
+    const code=example.code.replace('hint("Подойди к кольцу за энергией");',expr);
+    assert.throws(()=>createProgram(code),expr);
+    assert.equal(parseGame({...demo,program:{...demo.program,code}}),null);
+  }
+  assert.throws(()=>verifyProgram({v:1,code:example.code,test:example.test.slice(0,2)}));
+  assert.equal(parseGame({...demo,program:undefined}),null);
+  assert.equal(parseGame({...demo,program:{...demo.program,v:2}}),null);
+});
+test('Локальные заказы. Столкновения, 1..6 заказов и правки',()=>{
+  for(let n=1;n<=6;n++){
+    const game=kitchenDemo('Пиццерия '+n+' заказов',null,'easy');
+    assert.equal(verifyProgram(game.program).steps,n*3);
+    const session=createProgram(game.program.code);
+    for(let i=0;i<60;i++)session.step(0,1,false,.05);
+    assert.ok(session.state.z<9);
+    const next=kitchenDemo('Сделай ночь и героя роботом',game,'easy');
+    assert.equal(next.world.time,'night');
+    assert.equal(next.hero,'robot');
+    assert.equal(next.program.test.length,n*3);
+  }
+});
+test('Все герои выбираются по имени и переживают загрузку и правку мира',()=>{
+  assert.equal(Object.keys(heroNames).length,100);
+  for(const [id,name] of Object.entries(heroNames)){
+    const game=makeDemoGame(name+' ищет четыре ключа в лесу');
+    assert.equal(game?.hero,id,name);
+    assert.deepEqual(parseGame(JSON.parse(JSON.stringify(game))),game);
+    assert.equal(makeDemoGame('Сделай ночь и снег',game).hero,id,name);
+  }
+  assert.equal(parseGame({...demo,hero:'randomModel'}),null);
+});
+test('Главный герой, второстепенные персонажи и роли из контекста',()=>{
+  for (const [phrase,id] of [
+    ['Спаси волка, играю за панду','panda'],['Хочу быть динозавром','trex'],
+    ['Волк гонится за кроликом','wolf'],['Замени лису на панду','panda'],
+    ['Водолаз ищет акулу','diver'],['Пенёк в лесу, я буду волком','wolf'],
+    ['Космонавт помогает роботу','astronaut'],['Хочу гонку по городу','racer'],
+    ['Собираю урожай на ферме','farmer'],['Хочу играть в футбол','footballer'],
+    ['Прыжки по льдинам за пингвина','penguin'],['Я управляю щенком','shibainu'],
+  ]) assert.equal(makeDemoGame(phrase).hero,id,phrase);
+  assert.equal(demo.hero,'chef');
+  assert.equal(kitchenDemo('Панда открывает пиццерию',null,'easy').hero,'panda');
+  assert.equal(kitchenDemo('Замени повара на дракона',demo,'easy').hero,'dragon');
+  assert.equal(makeDemoGame('Добавь друга робота',makeDemoGame('Волк в лесу')).hero,'wolf');
+  assert.notEqual(makeDemoGame('Спаси лису в лесу').hero,'fox');
+  assert.notEqual(makeDemoGame('Спаси волка в лесу').hero,'wolf');
+});
+test('Игрок явно выбрал дракона, даже если модель предложила другого героя',async()=>{
+  const config=mock([example,{ok:true,reason:'да'}]);
+  const game=await writeGame({...config,prompt:'Играю за дракона в космосе'});
+  assert.equal(config.messages[0].heroes.dragon,'Дракон');
+  assert.equal(game.hero,'dragon');
+  assert.equal(config.messages[1].game.hero,'dragon');
+});
+
+test('Короткий ответ отклоняется до рецензии без повторной генерации',async()=>{
+  const game=buildMissions('Пройди лабиринт, зажги фонари и сыграй мелодию');
+  const longer={...example,code:game.program.code,test:game.program.test,stages:[
+    {tasks:['trade','bridge','lighthouse'],story:'Проведи корабль к маяку.',time:'night',weather:'fog'},
+    {tasks:['solar','town','lantern'],story:'Верни свет на набережную.',time:'day',weather:'clear'}
+  ]};
+  const short=mock([example,longer]);
+  assert.equal(await writeGame({...short,longPlay:true}),null);
+  assert.equal(short.messages.length,1);
+  const source=mock([longer,{ok:true,reason:''}]);
+  const result=await writeGame({...source,longPlay:true});
+  assert.deepEqual(source.messages[1].campaign.nextStage,longer.stages[0].tasks);
+  assert.equal(result.program.code,longer.code);
+  assert.equal(await writeGame({...mock([example,example]),longPlay:true}),null);
+});
+
+test('Проверка API требует полноценного матча, сохраняет команду, отклоняет неверные маршруты',async()=>{
+  const final={tasks:['football'],time:'night',weather:'clear',story:'Победи в финале!'};
+  const fixed={...example,robotTeam:true,stages:[final]};
+  const rejected=mock([fixed,fixed]);
+  assert.equal(await writeGame({...rejected,prompt:'Убери футбол, оставь только мост',longPlay:true}),null);
+  assert.equal(rejected.messages.length,1);
+  const missing=mock([example,fixed]);
+  assert.equal(await writeGame({...missing,prompt:'Космический футбол с роботами',longPlay:true}),null);
+  assert.equal(missing.messages.length,1);
+  const cfg=mock([fixed,{ok:true,reason:''}]);
+  const game=await writeGame({...cfg,prompt:'Космический футбол с роботами',longPlay:true});
+  assert.equal(cfg.messages.length,2);
+  assert.equal(cfg.messages[1].campaign.nextStage,'match');
+  assert.equal(cfg.messages[1].campaign.advanced,true);
+  assert.equal(cfg.messages[1].campaign.endedAfterFirstWin,false);
+  assert.equal(game.season,'campaign');
+  assert.equal(game.robotTeam,true);
+  assert.deepEqual(parseGame(JSON.parse(JSON.stringify(game))),game);
+  for(const stages of [[],[final,final],[{...final,tasks:['football','cafe']}],[{...final,tasks:['unknown']}],[{...final,time:'bad'}]]){
+    assert.equal(parseGame({...game,stages}),null);
+  }
+  const short={...fixed,code:'function setup(){spawn("a","ring",0,15,1);hint("К кольцу");}function tick(){if(near("a",1)){score(1);if(action)win("Ура");}}',
+    test:[{to:'a',press:false,wait:2},{to:'a',press:true,wait:0}]};
+  assert.equal(await writeGame({...mock([short,short]),prompt:'Футбол',longPlay:true}),null);
+});
+
+test('Команды NPC и удара воспроизводятся одинаково, старые имена переменных работают',()=>{
+  const code='let guard=0;function setup(){spawn("a","buddy",5,0,1);spawn("b","robot",0,2,1);spawn("c","pup",3,0,1);spawn("d","ball",0,1,1);hint("Вперёд");}function tick(){guard+=1;follow("a",1,5);patrol("b",0,2,0,4,4);guard("c",3,0,5,2);kick("d",0,15,10);}';
+  const g=createProgram(code),copy=createProgram(code);
+  for(const scene of [g,copy]){
+    scene.step(0,0,false,.05);
+    assert.equal(scene.objects.get('d').z,1);
+    for(let i=0;i<16;i++)scene.step(0,0,i===0,.05);
+    assert.ok(scene.objects.get('d').z>5);
+    assert.equal(scene.objects.get('a').x,1);
+    assert.ok(scene.objects.get('b').z<3);
+    assert.ok(scene.objects.get('c').x<2);
+  }
+  assert.deepEqual(g.objects,copy.objects);
+  assert.throws(()=>createProgram(code.replace('15,10','15,100')).step(0,0,true,.05));
+});
+
+test('Обычная роль, напарник и выбранное животное различаются в демо и при подключённом генераторе',async()=>{
+  for(const [prompt,hero] of [
+    ['Мальчик играет в футбол','footballer'],['Футбол с котом','footballer'],['Играть за кота в футбол','cat'],
+    ['Курьер доставляет пиццу','courier'],['Лечить щенка','doctor'],['Девочка ищет лису в лесу','explorer'],
+    ['Паркур по крышам','explorer'],['Я динозавр, играю в футбол против роботов','trex']
+  ]){
+    assert.equal(makeDemoGame(prompt).hero,hero,prompt);
+    const source=mock([{...example,hero:'bunny'},{ok:true,reason:''}]);
+    assert.equal((await writeGame({...source,prompt})).hero,hero,prompt);
+    const local=buildMissions(prompt);
+    if(local)assert.equal(local.hero,hero,prompt);
+  }
+  const game=buildMissions('Мальчик играет в футбол');
+  const source=mock([{...example,hero:'bunny'},{ok:true,reason:''}]);
+  assert.equal((await writeGame({...source,current:game,prompt:'Сделай ночью'})).hero,'footballer');
+});
+
+test('Предметы и транспорт следуют за героем только после подбора и до последней точки',()=>{
+  for(const [prompt,id] of [['Курьер','parcel'],['Парковка','taxi']]){
+    const p=createProgram(buildMissions(prompt+' и кафе').program.code);
+    const object=p.objects.get('m0_'+id);
+    const {x,z}=object;
+    p.step(0,1,false,.05);
+    assert.deepEqual([object.x,object.z],[x,z]);
+    Object.assign(p.state,{x,z});
+    p.step(0,0,true,.05);
+    for(let i=0;i<5;i++)p.step(0,1,false,.05);
+    assert.equal(object.z,p.state.z,id);
+    if(id==='parcel')assert.ok(object.y>1.8);
+    for(let i=0;i<3;i++){
+      Object.assign(p.state,{x:p.focus.x,z:p.focus.z});
+      p.step(0,0,true,.05);
+    }
+    assert.ok(p.focus.id.startsWith('m1_'));
+    p.step(1,0,false,.05);
+    assert.notEqual(object.x,p.state.x);
+    if(id==='parcel')assert.equal(object.visible,false);
+  }
+});
+
+test('У секций моста есть берега, нельзя шагнуть в воду или сойти с настила',()=>{
+  const p=createProgram(buildMissions('Построй мост').program.code);
+  const a=p.objects.get('m0_tool0');
+  Object.assign(p.state,{x:a.x,z:a.z});
+  const walk=(x,z,n)=>{for(let i=0;i<n;i++)p.step(x,z,false,.05);};
+  walk(0,1,16);
+  assert.ok(p.state.z<=a.z+2);
+  p.step(0,0,true,.05);
+  walk(0,1,14);
+  assert.ok(p.state.z>a.z+3 && p.state.z<=a.z+6);
+  walk(1,0,20);
+  assert.ok(p.state.x<=a.x+2);
+});
+
+test('От расположения объектов зависит маршрут, а дом курьера останавливает героя',()=>{
+  const game=s=>buildMissions('Курьер '+s).program;
+  const layouts=new Set();
+  for(let i=0;i<8;i++){
+    const p=createProgram(game(i).code),a=p.objects.get('m0_home1'),b=p.objects.get('m0_home2');
+    layouts.add(Math.hypot(a.x-b.x,a.z-b.z).toFixed(2));
+    Object.assign(p.state,{x:a.x,z:a.z-3});
+    for(let n=0;n<16;n++)p.step(0,1,false,.05);
+    assert.ok(p.state.z<a.z-1);
+  }
+  assert.ok(layouts.size>=4);
+});
+
+test('Щенок догоняет, держит дистанцию и возвращается к хозяину после разворота',()=>{
+  const p=createProgram(buildMissions('Питомник').program.code);
+  const pet=p.focus;
+  Object.assign(p.state,{x:pet.x,z:pet.z});
+  p.step(0,0,true,.05);
+  for(const d of [1,-1]){
+    for(let i=0;i<27;i++)p.step(0,d,false,.05);
+    for(let i=0;i<12;i++)p.step(0,0,false,.05);
+    assert.ok((p.state.z-pet.z)*d>.7);
+    assert.ok(Math.hypot(p.state.x-pet.x,p.state.z-pet.z)<2.5);
+  }
+});
+
+test('Предмет после толчка отскакивает от твердого объекта и теряет скорость',()=>{
+  const game=createProgram('function setup(){spawn("a","ball",0,1,1);spawn("wall","box",0,4,2);solid("wall",1);hint("Толкни мяч");}function tick(){if(action)kick("a",0,12,16);}');
+  const ball=game.objects.get('a');
+  game.step(0,0,true,.05);
+  game.step(0,0,false,.05);
+  assert.ok(ball.z>1.7);
+  game.step(0,0,false,.05);
+  assert.ok(ball.z<=2.51);
+  const at=ball.z;
+  game.step(0,0,false,.05);
+  assert.ok(ball.z<at&&ball.z>at-.8);
+});

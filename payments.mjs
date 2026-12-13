@@ -1,0 +1,160 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const active=new AsyncLocalStorage();
+const pricedModel='openai/gpt-6.3-astra';
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const day=()=>new Date().toISOString().slice(0,10);
+export const limit=150_000_000; // integer millionths of a ruble
+const unavailable='Платный запрос остановлен. Проверь лимит и журнал расходов.';
+function denied(message=unavailable){return Object.assign(new Error(message),{billing:true});}
+
+export function ledger(directory,accountPath){
+  const path=resolve(directory,'game-budget.sqlite');
+  function transaction(fn){
+    const db=new DatabaseSync(path);
+    try{
+      db.exec(`PRAGMA busy_timeout=3000; BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS budget(id INTEGER PRIMARY KEY CHECK(id=1),used INTEGER NOT NULL CHECK(used BETWEEN 0 AND 3));
+        INSERT OR IGNORE INTO budget VALUES(1,0);
+        CREATE TABLE IF NOT EXISTS daily(day TEXT, owner TEXT, n INTEGER NOT NULL, PRIMARY KEY(day,owner));
+        CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY, digest TEXT, started INTEGER, status INTEGER, result TEXT);
+        CREATE TABLE IF NOT EXISTS charges(seq INTEGER PRIMARY KEY, operation TEXT, stage TEXT, model TEXT, tariff TEXT,
+          started INTEGER, state TEXT, reserved INTEGER, cost INTEGER, provider_id TEXT, input INTEGER, output INTEGER, epoch INTEGER);
+        CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY,epoch INTEGER);
+        INSERT OR IGNORE INTO money VALUES(1,1);`);
+      if(!db.prepare("SELECT 1 FROM daily WHERE day='legacy'").get()){
+        // Import today's previous Go counters once, without copying accounts or sessions.
+        const old=accountPath&&existsSync(accountPath)?JSON.parse(readFileSync(accountPath,'utf8')).Usage:null;
+        const add=db.prepare('INSERT INTO daily VALUES(?,?,?)');
+        if(old?.Day===day()){
+          let total=0;
+          for(const [login,n] of Object.entries(old.Accounts||{})){add.run(old.Day,hash(login),n);total+=n;}
+          if(old.Total>total)add.run(old.Day,'legacy',old.Total-total);
+        }
+        add.run('legacy','',0);
+      }
+      const result=fn(db);
+      db.exec('COMMIT');
+      return result;
+    }finally{if(db.isTransaction)db.exec('ROLLBACK');db.close();}
+  }
+  function status(db){
+    const {spent,held}=db.prepare(`SELECT coalesce(sum(cost),0) spent,
+      coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) held
+      FROM charges WHERE epoch=(SELECT epoch FROM money WHERE id=1)`).get();
+    return {spent,held,available:limit-spent-held};
+  }
+  function take(db,owner,reserveAi){
+    const date=day();
+    const counts=db.prepare('SELECT coalesce(sum(n),0) total, coalesce(sum(CASE WHEN owner=? THEN n ELSE 0 END),0) personal FROM daily WHERE day=?').get(owner,date);
+    if(counts.total>=100||counts.personal>=10)throw denied('На сегодня попытки закончились.');
+    if(!(reserveAi?reserveAi():db.prepare('UPDATE budget SET used=used+1 WHERE id=1 AND used<3').run().changes))
+      throw denied('Все 3 попытки с ИИ использованы. До ручного сброса можно играть в сохранённых играх.');
+    db.prepare('INSERT INTO daily VALUES(?,?,1) ON CONFLICT(day,owner) DO UPDATE SET n=n+1').run(date,owner);
+  }
+  return {
+    status:()=>transaction(status),
+    journal:()=>transaction(db=>db.prepare('SELECT * FROM charges ORDER BY seq').all()),
+    reconcile(seq,rubles){
+      if(!Number.isSafeInteger(seq)||!/^(0|[1-9]\d{0,6})(\.\d{1,6})?$/.test(rubles))throw Error('Укажи номер и точную сумму из отчёта.');
+      const cost=Math.round(Number(rubles)*1e6);
+      transaction(db=>{
+        const row=db.prepare("UPDATE charges SET cost=?,state='manual' WHERE seq=? AND (state='unknown' OR (state='pending' AND started<?))").run(cost,seq,Date.now()-600000);
+        if(!row.changes)throw Error('Нет неподтверждённой записи с таким номером или запрос ещё выполняется.');
+      });
+    },
+    reset:()=>transaction(db=>{
+      if(status(db).held)throw denied('Есть неподтверждённые расходы. Сначала сверь журнал провайдера.');
+      db.exec('UPDATE money SET epoch=epoch+1');
+    }),
+    start(login,requestId,path,body){
+      const owner=hash(login), id=hash([owner,requestId]);
+      const digest=createHash('sha256').update(JSON.stringify([path,body],(k,v)=>
+        v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v)).digest('hex');
+      return transaction(db=>{
+        const old=db.prepare('SELECT * FROM operations WHERE id=?').get(id);
+        if(old){
+          if(old.digest!==digest)return {status:409,value:{error:{message:'Для изменённого запроса нужен новый номер операции.'}}};
+          if(old.status)return {status:old.status,value:JSON.parse(old.result)};
+          if(Date.now()-old.started>600000)return {status:409,value:{error:{message:'Результат не подтверждён. Проверь журнал перед новой попыткой.'},uncertain:true}};
+          return {status:202,value:{pending:true}};
+        }
+        db.prepare('INSERT INTO operations(id,digest,started) VALUES(?,?,?)').run(id,digest,Date.now());
+        return {id,owner};
+      });
+    },
+    finish(op,status,value){
+      transaction(db=>db.prepare('UPDATE operations SET status=?, result=? WHERE id=? AND status IS NULL').run(status,JSON.stringify(value),op.id));
+    },
+    // Used by offline integration fixtures which replace the entire provider.
+    fixture(op,reserveAi){transaction(db=>take(db,op.owner,reserveAi));op.taken=true;},
+    hold(op,stage,model,reserved){
+      const seq=transaction(db=>{
+        if(status(db).available<reserved)throw denied();
+        if(!op.taken)take(db,op.owner);
+        return db.prepare(`INSERT INTO charges(operation,stage,model,tariff,started,state,reserved,epoch)
+          VALUES(?,?,?,'proxy-astra-2026-12-13',?,'pending',?,(SELECT epoch FROM money WHERE id=1))`)
+          .run(op.id,stage,model,Date.now(),reserved).lastInsertRowid;
+      });
+      op.taken=true;
+      return seq;
+    },
+    settle(seq,state,meta){
+      const usage=meta?.usage, raw=usage?.cost_rub;
+      const amount=typeof raw==='number'&&Number.isFinite(raw)&&raw>=0?Math.ceil(raw*1e6):null;
+      const cost=Number.isSafeInteger(amount)?amount:null;
+      const count=x=>Number.isSafeInteger(x)&&x>=0?x:null;
+      const ref=typeof meta?.id==='string'&&/^[a-zA-Z0-9._:-]{1,160}$/.test(meta.id)?meta.id:null;
+      transaction(db=>db.prepare(`UPDATE charges SET state=?,cost=?,provider_id=?,input=?,output=? WHERE seq=? AND state='pending'`)
+        .run(cost===null?'unknown':state,cost,ref,count(usage?.prompt_tokens),count(usage?.completion_tokens),seq));
+    }
+  };
+}
+
+export function paidScope(book,fn,fixture=false){return active.run({book,fixture},fn);}
+export function bindPayment(op){active.getStore().op=op;}
+export function completePayment(status,value){
+  const ctx=active.getStore();
+  if(!ctx?.op)return;
+  if(ctx.blocked){status=429;value={error:{message:ctx.blocked}};}
+  if(ctx.uncertain&&status>=400)value={...value,uncertain:true};
+  ctx.book.finish(ctx.op,status,value);
+  return {status,value};
+}
+export function supported(router,model){
+  return router?.proxyApi===true&&model===pricedModel;
+}
+
+// The complete serialized request includes tools, schema, previous code and context.
+// The normal short-context tariff uses the most expensive input category (cache write).
+export async function paidFetch(fetcher,url,options,stage){
+  const ctx=active.getStore();
+  if(!ctx||ctx.fixture){
+    if(fetcher===globalThis.fetch)throw denied();
+    return fetcher(url,options); // injected unit-test transport
+  }
+  let seq;
+  try{
+    if(!ctx.op||url!=='https://api.proxyapi.ru/v1/chat/completions')throw denied('Нет проверенного тарифа для этой услуги.');
+    const {model,max_completion_tokens:output}=JSON.parse(options.body);
+    const input=Buffer.byteLength(options.body)+2048;
+    if(model!==pricedModel||input>100000||!Number.isInteger(output)||output<1||output>6000)throw denied('Не удалось подтвердить цену запроса.');
+    seq=ctx.book.hold(ctx.op,stage,model,input*2100+output*8400);
+  }catch(error){
+    ctx.blocked=error.billing?error.message:unavailable;
+    throw error;
+  }
+  let meta,response;
+  try{
+    response=await fetcher(url,options);
+    try{meta=await response.clone().json();}catch{} // missing usage keeps the full reservation
+    return response;
+  }finally{
+    if(!response||!response.ok||meta?.usage?.cost_rub==null)ctx.uncertain=true;
+    ctx.book.settle(seq,response?.ok?'received':'error',meta);
+  }
+}

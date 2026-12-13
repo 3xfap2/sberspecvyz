@@ -1,0 +1,93 @@
+{
+  "genre": "explore",
+  "artifactId": "harbor-v1",
+  "map": {
+    "seed": 11,
+    "difficulty": "normal",
+    "story": "Помоги Мире зажечь маяк.",
+    "start": "camp",
+    "goal": "port",
+    "areas": [
+      {
+        "id": "camp",
+        "label": "Лагерь у моря",
+        "seconds": 25
+      },
+      {
+        "id": "port",
+        "label": "Маяк",
+        "seconds": 30
+      },
+      {
+        "id": "hidden",
+        "label": "Тайная бухта",
+        "seconds": 20,
+        "secret": true
+      }
+    ],
+    "edges": [
+      {
+        "a": "camp",
+        "b": "port",
+        "needs": [
+          "lamp"
+        ]
+      },
+      {
+        "a": "camp",
+        "b": "hidden",
+        "needs": []
+      }
+    ],
+    "quests": [
+      {
+        "id": "lamp",
+        "area": "camp",
+        "speaker": "Мира",
+        "npcId": "mira",
+        "label": "Зажечь маяк",
+        "needs": [
+          "spark"
+        ]
+      },
+      {
+        "id": "extra",
+        "label": "Поделиться жемчужиной",
+        "area": "hidden",
+        "needs": [
+          "pearl"
+        ],
+        "optional": true
+      }
+    ],
+    "items": [
+      {
+        "id": "spark",
+        "area": "camp",
+        "label": "огонёк"
+      },
+      {
+        "id": "pearl",
+        "area": "hidden",
+        "optional": true,
+        "label": "жемчужина"
+      }
+    ]
+  },
+  "endings": [
+    {
+      "id": "treasure",
+      "label": "Сокровища бухты",
+      "when": {
+        "quest": "extra"
+      }
+    },
+    {
+      "id": "light",
+      "label": "Свет в ночи",
+      "when": {
+        "quest": "lamp"
+      }
+    }
+  ]
+}

@@ -1,0 +1,3555 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Игролаб — детская студия, где можно придумать свой квест и сыграть в него." />
+  <title>Игролаб — детская лаборатория игр</title>
+  <link rel="icon" href="./logo-mark.png" type="image/png" />
+  <link rel="stylesheet" href="./assets/onest.css" />
+  <style>
+    /* ==========================================================================
+       1. ДИЗАЙН-ТОКЕНЫ (GETANCHOR — ВАРИАНТ A + МИКРО-АНИМАЦИИ REPLIT — ВАРИАНТ C)
+       ========================================================================== */
+    :root {
+      /* Палитра Getanchor: тёплый выбеленный крем, лён, графит, терракота */
+      --bg-cream: #F0E9E5;
+      --bg-linen: #E3D7CD;
+      --bg-card: #FDFBF9;
+      --bg-white: #FFFFFF;
+      --bg-sand: #F3E5D2;
+      --bg-slot: #E9DFD6;
+
+      /* Текст и тонкие песочные границы */
+      --ink: #1E1E1E;
+      --ink-body: #4A4541;
+      --ink-muted: #78716B;
+      --border: #D9CEC5;
+      --border-strong: #BFB3A8;
+
+      /* Главный тёплый терракотовый акцент (как в логотипе и Getanchor) */
+      --accent: #EE884F;
+      --accent-hover: #E0763B;
+      --accent-deep: #C55C23;
+      --accent-soft: #FCECE2;
+
+      /* Дополнительный спокойный акцент для статусов */
+      --sage: #2F8F6B;
+      --sage-soft: #E3F2EB;
+      --danger: #C53F32;
+      --danger-soft: #FCEAE8;
+
+      /* Типографика (чистая кириллица без внешних зависимостей) */
+      --font-display: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Trebuchet MS', sans-serif;
+      --font-body: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text', Roboto, sans-serif;
+      --font-mono: 'Consolas', 'Courier New', monospace;
+
+      /* Сетка и радиусы */
+      --container-max: 1100px;
+      --gutter: 24px;
+      --section-y: 76px;
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-xl: 28px;
+      --radius-pill: 999px;
+
+      /* Кривые анимаций: Getanchor (плавная редакционная) + Replit (пружинистый отклик) */
+      --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+      /* Мягкие тёплые тени */
+      --shadow-card: 0 1px 2px rgba(30, 26, 22, 0.04), 0 12px 32px rgba(30, 26, 22, 0.05);
+      --shadow-lift: 0 16px 38px rgba(30, 26, 22, 0.09);
+      --shadow-modal: 0 28px 70px rgba(24, 20, 17, 0.24);
+    }
+
+    /* ==========================================================================
+       2. БАЗОВЫЕ СТИЛИ И АНИМАЦИИ (GETANCHOR + REPLIT)
+       ========================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.58;
+      color: var(--ink-body);
+      background-color: var(--bg-cream);
+      overflow-x: clip;
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0;
+      font-family: var(--font-display);
+      color: var(--ink);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    p { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button, input, textarea, select { font-family: inherit; }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding-left: var(--gutter);
+      padding-right: var(--gutter);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    /* Плавное появление при скролле (Getanchor editorial reveal) */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 640ms var(--ease-editorial), transform 640ms var(--ease-editorial);
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .reveal-delay-1 { transition-delay: 80ms; }
+    .reveal-delay-2 { transition-delay: 160ms; }
+    .reveal-delay-3 { transition-delay: 240ms; }
+
+    /* Плавная смена экранов прототипа и вкладок */
+    @keyframes viewEnter {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .screen-view {
+      display: none;
+    }
+
+    .screen-view.is-active {
+      display: block;
+      animation: viewEnter 420ms var(--ease-editorial);
+    }
+
+    @keyframes progressSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+      .reveal { opacity: 1; transform: none; }
+    }
+
+    /* ==========================================================================
+       4. ШАПКА С КЛИКАБЕЛЬНЫМ ЛОГОТИПОМ «ИГРОЛАБ»
+       ========================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(240, 233, 229, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 74px;
+      padding: 10px 0;
+    }
+
+    /* Кликабельный логотип слева в углу (всегда возвращает на лендинг) */
+    .brand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      border: none;
+      background: transparent;
+      padding: 4px 6px 4px 0;
+      cursor: pointer;
+      color: var(--ink);
+      text-align: left;
+      flex-shrink: 0;
+      border-radius: 12px;
+    }
+
+    .brand-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .brand-logo-img {
+      height: 44px;
+      width: auto;
+      display: block;
+      transition: transform 280ms var(--ease-spring);
+    }
+
+    .brand-wordmark {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .brand-dot { color: var(--accent); }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }
+
+    /* ==========================================================================
+       5. КНОПКИ (GETANCHOR СПОКОЙСТВИЕ + REPLIT ПРУЖИНИСТЫЙ ОТКЛИК)
+       ========================================================================== */
+    .btn {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 22px;
+      border-radius: 13px;
+      border: 1px solid transparent;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      user-select: none;
+      transition:
+        transform 200ms var(--ease-spring),
+        background-color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 220ms var(--ease-editorial);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .btn .btn-arrow {
+      display: inline-block;
+      transition: transform 220ms var(--ease-spring);
+    }
+
+    .btn--sm {
+      min-height: 40px;
+      padding: 8px 15px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+
+    .btn--block { width: 100%; }
+
+    /* ==========================================================================
+       6. ПУСТЫЕ СЛОТЫ ПОД БУДУЩУЮ ГЕНЕРАЦИЮ ИЛЛЮСТРАЦИЙ (CHATGPT)
+       ========================================================================== */
+    .art-placeholder {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-slot);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 18px;
+      text-align: center;
+      color: var(--ink-muted);
+      transition: background-color 240ms ease, border-color 240ms ease, transform 280ms var(--ease-editorial);
+    }
+
+    .art-placeholder-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--ink-muted);
+    }
+
+    .art-placeholder-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-body);
+    }
+
+    .art-placeholder-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       7. ЭКРАН 1: ЛЕНДИНГ «О ПРОЕКТЕ» (РАСШИРЕННЫЙ, БЕЗ ВЕРХНИХ ПЛАШЕК)
+       ========================================================================== */
+    .section {
+      padding: var(--section-y) 0;
+      scroll-margin-top: 84px;
+    }
+
+    .section--linen {
+      background-color: var(--bg-linen);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin-bottom: 36px;
+    }
+
+    .section-title {
+      font-size: clamp(28px, 3.8vw, 40px);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .section-desc {
+      font-size: 17px;
+      color: var(--ink-body);
+    }
+
+    /* Как это работает (3 спокойные карточки) */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .step-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-card);
+      transition: transform 280ms var(--ease-editorial), border-color 220ms ease, box-shadow 280ms var(--ease-editorial);
+    }
+
+    .step-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background-color: var(--accent-soft);
+      border: 1px solid rgba(89, 57, 232, 0.35);
+      color: var(--accent-deep);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    .step-title {
+      font-size: 21px;
+      font-weight: 800;
+    }
+
+    .step-text {
+      font-size: 15px;
+      color: var(--ink-body);
+    }
+
+    /* Студия создания (Replit-подача в спокойной тёплой палитре Getanchor) */
+    .studio-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 40px;
+      box-shadow: var(--shadow-card);
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .studio-title {
+      font-size: clamp(26px, 3.6vw, 36px);
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .studio-sub {
+      font-size: 16px;
+      color: var(--ink-muted);
+      margin-bottom: 22px;
+    }
+
+    .studio-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .prompt-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 18px;
+      background-color: var(--bg-white);
+      border: 1.5px solid var(--border);
+      transition: border-color 200ms ease, box-shadow 220ms ease;
+    }
+
+    .prompt-shell:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(89, 57, 232, 0.18);
+    }
+
+    .prompt-input {
+      width: 100%;
+      min-height: 54px;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      font-size: 17px;
+      color: var(--ink);
+      resize: vertical;
+      outline: none;
+    }
+
+    .prompt-input::placeholder { color: #968E87; }
+
+    /* Полоса плавной имитации генерации (Replit-эффект) */
+    .gen-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background-color: var(--accent-soft);
+      border: 1px solid rgba(89, 57, 232, 0.35);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .gen-bar.is-running { display: flex; }
+
+    .gen-track {
+      flex: 1;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: rgba(89, 57, 232, 0.25);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .gen-track::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      animation: progressSlide 900ms var(--ease-editorial) infinite;
+    }
+
+    .studio-feedback {
+      min-height: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--danger);
+    }
+
+    .gen-bar.is-running + .studio-feedback { color: var(--ink); }
+    .studio-feedback--ok { color: var(--sage); }
+
+    .chips-block {
+      margin-top: 8px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    .chips-label {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+    }
+
+    .chips-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .prompt-chip {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background-color: var(--bg-cream);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 180ms var(--ease-spring), background-color 160ms ease, border-color 160ms ease, var(--button-zoom);
+    }
+
+    .prompt-chip:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .prompt-chip:active { transform: scale(0.97); }
+
+    /* Игры других детей */
+    .arcade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .game-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-card);
+      transition: transform 280ms var(--ease-editorial), border-color 220ms ease, box-shadow 280ms var(--ease-editorial), var(--button-zoom);
+    }
+
+    .game-slot { aspect-ratio: 16 / 10; }
+
+    .game-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .game-title {
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .game-author {
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    /* Блок для родителей */
+    .parents-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: center;
+      box-shadow: var(--shadow-card);
+    }
+
+    .parents-points {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 22px;
+    }
+
+    .parent-point {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-cream);
+      border: 1px solid var(--border);
+    }
+
+    .parent-point strong {
+      display: block;
+      font-size: 15px;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .parent-point span {
+      font-size: 14px;
+      color: var(--ink-body);
+    }
+
+    /* Мои игры (на лендинге) */
+    .empty-state {
+      background-color: var(--bg-card);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 40px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .drafts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .draft-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+      transition: transform 240ms var(--ease-editorial), box-shadow 240ms var(--ease-editorial);
+    }
+
+    .draft-slot { aspect-ratio: 16 / 9; }
+
+    .draft-tag {
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .draft-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .draft-date {
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .draft-actions {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .draft-actions .btn { flex: 1 1 auto; }
+
+    .btn-del {
+      min-width: 42px;
+      min-height: 40px;
+      border-radius: 10px;
+      border: 1px solid rgba(197, 63, 50, 0.25);
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       8. ЭКРАН 2: ПОДПИСКИ (КАК НА МАКЕТЕ №2)
+       ========================================================================== */
+    .centered-page {
+      padding: 48px 0 80px;
+    }
+
+    .page-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 40px;
+      box-shadow: var(--shadow-card);
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .page-card--narrow {
+      max-width: 480px;
+    }
+
+    .page-title {
+      font-size: clamp(30px, 4vw, 42px);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .page-sub {
+      font-size: 16px;
+      color: var(--ink-muted);
+      margin-bottom: 26px;
+    }
+
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 26px;
+    }
+
+    .plan-card {
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      border: 1.5px solid var(--border);
+      background-color: var(--bg-cream);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 220ms var(--ease-spring), border-color 180ms ease, box-shadow 220ms ease;
+    }
+
+    .plan-card--family {
+      background-color: var(--bg-sand);
+    }
+
+    .plan-card:hover { transform: translateY(-3px); }
+
+    .plan-card.is-selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(89, 57, 232, 0.24);
+    }
+
+    .plan-name {
+      font-size: 21px;
+      font-weight: 800;
+    }
+
+    .plan-desc {
+      font-size: 14px;
+      color: var(--ink-body);
+    }
+
+    .plan-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 14px;
+      color: var(--ink-body);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .page-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       9. ЭКРАН 3: ВХОД И РЕГИСТРАЦИЯ (ЛОГИН + ПАРОЛЬ)
+       ========================================================================== */
+    .auth-switch {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background-color: var(--bg-cream);
+      border: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+
+    .auth-switch-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 16px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, var(--button-zoom);
+    }
+
+    .auth-switch-btn.is-active {
+      background-color: var(--bg-white);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(30, 26, 22, 0.09);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background-color: var(--bg-white);
+      font-size: 16px;
+      color: var(--ink);
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(89, 57, 232, 0.18);
+    }
+
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrap .text-input { padding-right: 92px; }
+
+    .toggle-pass {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: var(--bg-cream);
+      color: var(--ink-body);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       10. ЭКРАН 4: КАБИНЕТ (БОКОВОЕ МЕНЮ КАК НА МАКЕТЕ №4)
+       ========================================================================== */
+    .cabinet-page {
+      padding: 32px 0 72px;
+    }
+
+    .cabinet-shell {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      min-height: 560px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .cabinet-sidebar {
+      background-color: #EBE4DD;
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cab-nav-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--ink-body);
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-spring), var(--button-zoom);
+    }
+
+    .cab-nav-btn:hover {
+      background-color: rgba(255, 255, 255, 0.65);
+      color: var(--ink);
+    }
+
+    .cab-nav-btn.is-active {
+      background-color: var(--bg-white);
+      color: var(--ink);
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(30, 26, 22, 0.07);
+    }
+
+    .cabinet-main {
+      padding: 32px;
+    }
+
+    .cab-panel {
+      display: none;
+    }
+
+    .cab-panel.is-active {
+      display: block;
+      animation: viewEnter 320ms var(--ease-editorial);
+    }
+
+    .cab-title {
+      font-size: 32px;
+      font-weight: 800;
+      margin-bottom: 22px;
+    }
+
+    .cab-games-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .new-quest-card {
+      background-color: var(--bg-sand);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 14px;
+      min-height: 240px;
+      transition: transform 240ms var(--ease-editorial), border-color 180ms ease;
+    }
+
+    .new-quest-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .helper-opt {
+      border: 1px solid var(--border);
+      background: var(--bg-white);
+      color: var(--ink);
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .helper-opt.is-selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-deep);
+    }
+
+    /* ==========================================================================
+       11. ФУТЕР
+       ========================================================================== */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background-color: #E8DFD7;
+      padding: 32px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-link {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-body);
+      background: none;
+      border: none;
+      padding: 4px 0;
+      cursor: pointer;
+    }
+
+    .footer-link:hover { color: var(--ink); }
+
+    /* ==========================================================================
+       12. МОДАЛЬНОЕ ОКНО ИНТЕРАКТИВНОЙ ИГРЫ / ДЕМО-ПРЕДПРОСМОТРА
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background-color: rgba(26, 22, 19, 0.62);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop[hidden] { display: none; }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 640px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background-color: var(--bg-card);
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-modal);
+      animation: viewEnter 280ms var(--ease-editorial);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 20px 24px;
+      background-color: var(--bg-cream);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background-color: var(--accent-soft);
+      color: var(--accent-deep);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: 21px;
+      font-weight: 800;
+      word-break: break-word;
+    }
+
+    .modal-close {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-white);
+      color: var(--ink);
+      font-size: 22px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      padding: 22px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-scene-slot { aspect-ratio: 16 / 9; }
+
+    .modal-story {
+      background: var(--bg-cream);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .modal-step-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-deep);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .modal-story-text {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .modal-choices {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .modal-ending {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--sage-soft);
+      border: 1px solid rgba(47, 143, 107, 0.3);
+      color: #1A5C43;
+      font-weight: 600;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       13. АДАПТИВНОСТЬ (ПЛАНШЕТЫ И ТЕЛЕФОНЫ ОТ 360 PX)
+       ========================================================================== */
+    @media (max-width: 920px) {
+      .steps-grid,
+      .arcade-grid,
+      .drafts-grid,
+      .plans-grid,
+      .parents-box,
+      .parents-points,
+      .cabinet-shell,
+      .cab-games-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .cabinet-sidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        flex-direction: row;
+        overflow-x: auto;
+      }
+
+      .cab-nav-btn { width: auto; white-space: nowrap; }
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --gutter: 16px;
+        --section-y: 48px;
+      }
+
+      .header-inner {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .brand-logo-img { height: 38px; }
+      .brand-name { font-size: 19px; }
+
+      .hero-actions {
+        width: 100%;
+        flex-direction: column;
+      }
+      .hero-actions .btn { width: 100%; }
+
+      .studio-card,
+      .page-card,
+      .parents-box,
+      .cabinet-main {
+        padding: 22px 16px;
+      }
+
+      .prompt-shell {
+        grid-template-columns: 1fr;
+      }
+      .prompt-shell .btn { width: 100%; }
+
+      .modal-choices { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link rel="stylesheet" href="./design.css" />
+  <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./landing.css">
+  <script type="module" src="./landscape.mjs"></script>
+</head>
+<body>
+
+  <!-- ========================================================================
+       ОБЩАЯ ШАПКА С КЛИКАБЕЛЬНЫМ ЛОГОТИПОМ СЛЕВА В УГЛУ
+       ======================================================================== -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <button type="button" class="brand-btn" data-logo-home aria-label="Игролаб — вернуться на главный лендинг">
+        <img src="./logo-mark.png" alt="Логотип Игролаб" class="brand-logo-img" />
+        <span class="brand-wordmark">
+          <span class="brand-name">Игролаб<span class="brand-dot">.</span></span>
+          <span class="brand-sub">Детская лаборатория игр</span>
+        </span>
+      </button>
+
+      <nav class="project-nav" aria-label="Разделы Игролаба">
+        <button type="button" class="project-nav-link" data-workspace="cabinet">Игры</button>
+        <button type="button" class="project-nav-link" data-workspace="messenger">Мессенджер</button>
+      </nav>
+      <button type="button" class="btn btn--outline header-entry" id="navAuthBtn">Войти</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ======================================================================
+         ЭКРАН 1: ПОЛНОЦЕННЫЙ ЛЕНДИНГ «О ПРОЕКТЕ»
+         ====================================================================== -->
+    <div id="screen-landing" class="screen-view is-active">
+
+      <!-- 1.1 Первый экран -->
+      <section class="hero-section" aria-labelledby="heroTitle">
+        <div class="container hero-content">
+          <h1 class="hero-title" id="heroTitle">Придумай игру. <span>И сыграй в неё.<svg aria-hidden="true" viewBox="0 0 180 16" preserveAspectRatio="none"><path d="M5 12 Q86 -2 175 9" fill="none" stroke="#ffae14" stroke-width="7" stroke-linecap="round"/></svg></span></h1>
+          <p class="hero-lead">Расскажи, что должно случиться. Игролаб превратит твою идею в квест, где каждый выбор меняет историю.</p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn--accent" data-start-game>
+              Создать игру <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn btn--outline" data-scroll-section="arcade">Игры других детей</button>
+          </div>
+        </div>
+        <img class="landing-race" src="./assets/landing-race.webp" width="2061" height="763" alt="Лисёнок и его друзья на гоночной трассе" fetchpriority="high" />
+      </section>
+
+      <!-- 1.2 Как это работает -->
+      <section class="section section--linen" id="how-it-works">
+        <div class="container">
+          <div class="section-head reveal">
+            <h2 class="section-title">Как это работает</h2>
+            <p class="section-desc">Три понятных шага от первой идеи до собственной короткой игры.</p>
+          </div>
+
+          <div class="steps-grid">
+            <article class="step-card reveal reveal-delay-1">
+              <span class="step-num">01</span>
+              <h3 class="step-title">Придумай</h3>
+              <p class="step-text">Опиши, кто главный герой и какое приключение его ждёт.</p>
+            </article>
+
+            <article class="step-card reveal reveal-delay-2">
+              <span class="step-num">02</span>
+              <h3 class="step-title">Сыграй</h3>
+              <p class="step-text">Сразу запусти получившуюся игру, делай выборы на экране и проверь концовки.</p>
+            </article>
+
+            <article class="step-card reveal reveal-delay-3">
+              <span class="step-num">03</span>
+              <h3 class="step-title">Измени и поделись</h3>
+              <p class="step-text">Допиши новые детали, сохрани черновик в личном кабинете и покажи игру друзьям.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1.3 Студия создания -->
+      <section class="section" id="studio">
+        <div class="container">
+          <div class="studio-card reveal">
+            <h2 class="studio-title">Какую игру ты хочешь сделать?</h2>
+            <p class="studio-sub">Напиши свою идею. Одной фразы хватит, чтобы начать.</p>
+
+            <img class="island-fox" src="./assets/landing-fox.webp" width="1254" height="1254" alt="" loading="lazy" />
+            <form class="studio-form" id="studioForm" novalidate>
+              <label for="ideaInput" class="sr-only">Твоя идея игры</label>
+              <div class="prompt-shell">
+                <textarea
+                  id="ideaInput"
+                  class="prompt-input"
+                  rows="2"
+                  maxlength="220"
+                  placeholder="Например: Робот ищет звёздную карту"
+                ></textarea>
+                <div class="prompt-actions">
+                  <button type="button" class="btn btn--outline voice-button" data-voice-for="ideaInput"
+                    aria-pressed="false" aria-describedby="studioVoiceStatus">Ввод голосом</button>
+                  <button type="submit" class="btn btn--accent" id="createGameSubmit">
+                    Создать игру <span class="btn-arrow">→</span>
+                  </button>
+                </div>
+              </div>
+              <p class="voice-status" id="studioVoiceStatus" role="status"></p>
+
+              <div id="studioFeedback" class="studio-feedback" role="status" aria-live="polite"></div>
+            </form>
+
+            <div class="chips-block">
+              <p class="chips-label">Или выбери пример и перепиши по-своему:</p>
+              <div class="chips-list">
+                <button type="button" class="prompt-chip" data-prompt="Робот ищет звёздную карту">Робот ищет звёздную карту</button>
+                <button type="button" class="prompt-chip" data-prompt="Лиса прыгает по небесным островам">Лиса прыгает по небесным островам</button>
+                <button type="button" class="prompt-chip" data-prompt="Гонка в ночном городе">Гонка в ночном городе</button>
+                <button type="button" class="prompt-chip" data-prompt="Краб ищет ключ от подводного замка">Краб ищет ключ от подводного замка</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1.4 Игры других детей -->
+      <section class="section section--linen" id="arcade">
+        <div class="container">
+          <div class="section-head reveal">
+            <h2 class="section-title">Игры других детей</h2>
+          </div>
+
+          <div class="showcase" role="region" aria-label="Игры других детей" aria-roledescription="Карусель">
+            <div class="showcase-stage">
+              <div id="arcadeGrid"></div>
+              <div id="publishedGames" hidden></div>
+            </div>
+            <div class="showcase-controls">
+              <button type="button" class="btn btn--outline" aria-label="Предыдущая игра" data-slide="-1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+              </button>
+              <span id="slideCount" role="status" aria-atomic="true"></span>
+              <button type="button" class="btn btn--outline" aria-label="Следующая игра" data-slide="1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+          <p id="catalogFeedback" role="status"></p>
+        </div>
+      </section>
+
+      <!-- 1.5 Для родителей -->
+      <section class="section" id="for-parents">
+        <div class="container">
+          <div class="parents-box reveal">
+            <div>
+              <h2 class="section-title">Для родителей</h2>
+              <p class="section-desc">Игролаб помогает детям 6–13 лет придумывать сюжеты и проверять, как их решения меняют ход игры.</p>
+              <div class="parents-points">
+                <div class="parent-point">
+                  <strong>Без лишнего шума</strong>
+                  <span>Спокойный интерфейс без навязчивой рекламы и случайных покупок.</span>
+                </div>
+                <div class="parent-point">
+                  <strong>Понятные условия</strong>
+                  <span>В бесплатный период можно создать до 3 игр.</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <button type="button" class="btn btn--dark" data-go-screen="pricing">
+                Посмотреть подписки <span class="btn-arrow">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1.6 Мои игры (локальные черновики) -->
+      <section class="section section--linen" id="my-games">
+        <div class="container">
+          <div class="section-head reveal">
+            <h2 class="section-title">Мои игры</h2>
+          </div>
+
+          <div id="myGamesContainer"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         ЭКРАН 2: ПОДПИСКИ (КАК НА МАКЕТЕ №2)
+         ====================================================================== -->
+    <div id="screen-pricing" class="screen-view">
+      <section class="centered-page">
+        <div class="container">
+          <div class="page-card">
+            <h1 class="page-title">Подписки</h1>
+            <p class="page-sub">Выбери подходящий формат доступа к Игролабу.</p>
+
+            <div class="plans-grid">
+              <div class="plan-card is-selected" data-plan="free" tabindex="0" role="radio" aria-checked="true">
+                <h2 class="plan-name">Бесплатный период</h2>
+                <p class="plan-desc">Знакомство с Игролабом и пробные квесты.</p>
+                <ul class="plan-list">
+                  <li>Создание до 3 игр по своей идее</li>
+                  <li>Доступ к готовым играм в Аркаде</li>
+                  <li>Сохранение черновиков в кабинете</li>
+                </ul>
+              </div>
+
+              <div class="plan-card plan-card--family" data-plan="family" tabindex="0" role="radio" aria-checked="false">
+                <h2 class="plan-name">Игры +</h2>
+                <ul class="plan-list">
+                  <li>Без ограничений по созданию игр</li>
+                  <li>Лучшие модели для создания игр</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="page-actions">
+              <button type="button" class="btn btn--outline" data-go-screen="landing">Назад</button>
+              <button type="button" class="btn btn--dark" id="pricingToRegisterBtn">
+                Перейти к регистрации <span class="btn-arrow">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         ЭКРАН 3: ВХОД / РЕГИСТРАЦИЯ (ЛОГИН + ПАРОЛЬ)
+         ====================================================================== -->
+    <div id="screen-auth" class="screen-view">
+      <section class="centered-page">
+        <div class="container auth-layout">
+          <div class="auth-scenery" aria-hidden="true"></div>
+          <div class="page-card page-card--narrow">
+            <div class="auth-switch" role="tablist">
+              <button type="button" class="auth-switch-btn is-active" data-auth-mode="login" role="tab">Вход</button>
+              <button type="button" class="auth-switch-btn" data-auth-mode="register" role="tab">Регистрация</button>
+            </div>
+
+            <h1 class="page-title" id="authHeading" tabindex="-1">Вход в Игролаб</h1>
+            <p class="page-sub" id="authSub">Введи логин и пароль, чтобы открыть свои игры и кабинет.</p>
+
+            <!-- demo-notice -->
+            <form id="authForm" novalidate>
+              <div class="field">
+                <label for="authLogin">Никнейм</label>
+                <input id="authLogin" class="text-input" type="text" maxlength="28" autocomplete="username" placeholder="Например, ЛеснойЛис" />
+              </div>
+
+              <div class="field">
+                <label for="authPassword">Пароль</label>
+                <div class="password-wrap">
+                  <input id="authPassword" class="text-input" type="password" maxlength="128" autocomplete="current-password" placeholder="Введи пароль" />
+                  <button type="button" class="toggle-pass" id="togglePassBtn">Показать</button>
+                </div>
+              </div>
+
+              <div id="authFeedback" class="studio-feedback" role="status" aria-live="polite" style="margin-bottom:12px;"></div>
+
+              <div class="page-actions">
+                <button type="button" class="btn btn--outline" data-go-screen="landing">На главную</button>
+                <button type="submit" class="btn btn--dark" id="authSubmitBtn" style="flex:1;">
+                  Войти в Игролаб <span class="btn-arrow">→</span>
+                </button>
+              </div>
+            </form>
+
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         ЭКРАН 4: ИГРЫ
+         ====================================================================== -->
+    <div id="screen-cabinet" class="screen-view">
+      <section class="cabinet-page">
+          <div class="cabinet-shell">
+            <nav class="cabinet-sidebar" aria-label="Разделы игр">
+              <button type="button" class="cab-nav-btn is-active" data-cab-tab="my-games">Мои игры</button>
+              <button type="button" class="cab-nav-btn" data-cab-tab="create">Создать игру</button>
+              <button type="button" class="cab-nav-btn" data-cab-tab="edit">Редактировать игру</button>
+              <button type="button" class="cab-nav-btn" data-cab-tab="idea-help">Помощь с идеей</button>
+            </nav>
+
+            <div class="cabinet-main">
+              <!-- Вкладка 1: Мои игры -->
+              <div class="cab-panel is-active" id="cab-panel-my-games">
+                <h1 class="cab-title">Мои игры</h1>
+                <div id="authorProgress"></div>
+                <p id="migrationNotice" role="status" hidden></p>
+                <div class="cab-games-grid" id="cabinetGamesGrid"></div>
+              </div>
+
+              <!-- Вкладка 2: Создать игру -->
+              <div class="cab-panel" id="cab-panel-create">
+                <h1 class="cab-title">Создать игру</h1>
+                <p class="studio-sub">Кто твой герой, куда он попал и что хочет сделать? По твоему описанию Игролаб создаст готовую 3D-игру.</p>
+
+                <div class="legacy-drafts-banner" id="legacyDraftsBanner" hidden role="region" aria-label="Старые черновики">
+                  <p>В браузере есть старые черновики без автора. Подтверди принадлежность, чтобы «Удиви меня» учитывала их.</p>
+                  <button type="button" class="btn btn--outline btn--sm" id="claimLegacyDraftsBtn">Это мои черновики</button>
+                </div>
+
+                <form class="studio-form" id="cabCreateForm" novalidate>
+                  <div class="studio-selectors">
+                    <div class="studio-choice-group" role="group" aria-labelledby="createDifficultyLabel">
+                      <span class="studio-choice-label" id="createDifficultyLabel">Сложность</span>
+                      <div class="studio-pills" id="createDifficultyGroup">
+                        <button type="button" class="helper-opt" data-create-difficulty="easy" aria-pressed="false">Лёгкая</button>
+                        <button type="button" class="helper-opt is-selected" data-create-difficulty="normal" aria-pressed="true">Обычная</button>
+                        <button type="button" class="helper-opt" data-create-difficulty="hard" aria-pressed="false">Сложная</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="chips-list" style="margin-bottom:12px" aria-label="Примеры игр">
+                    <button class="prompt-chip" type="button" data-example="Хочу быть лисёнком в ночном лесу. Соберу пять кристаллов, получу ключ и открою замок. Хочу секретный путь через пещеру.">Долина светлячков</button>
+                    <button class="prompt-chip" type="button" data-example="Выживание у вулкана, робот уворачивается от метеоритного дождя">Метеоритный дождь</button>
+                    <button class="prompt-chip" type="button" data-example="Пингвин прыгает по ледяным островам, шесть платформ в горах">Ледяные острова</button>
+                    <button class="prompt-chip" type="button" data-example="Гонка на машине по городу на закате, шесть ворот">Город на закате</button>
+                    <button class="prompt-chip" type="button" data-example="Краб собирает три ракушки на рифе, чтобы спасти друга">Спаси друга</button>
+                    <button class="prompt-chip" type="button" data-example="Головоломка, зажги все огоньки на поле ночью">Светлячки</button>
+                    <button class="prompt-chip" type="button" data-example="Гонка на машине по ночному городу с соперниками">Ночная гонка</button>
+                    <button class="prompt-chip" type="button" data-example="Паркур для панды над облаками, 5 платформ">Прыжки по островам</button>
+                    <button class="prompt-chip" type="button" data-example="Хаски ищет 4 ключа в снежных горах у замка, метель">Снежное приключение</button>
+                    <button class="prompt-chip" type="button" data-example="Трицератопс в открытом мире, зелёные холмы, дорога к замку. Зажги пять маяков.">Экспедиция</button>
+                    <button class="prompt-chip" type="button" data-example="Пилот ведёт самолёт над снежными горами на закате. Пролети через шесть колец по извилистой дороге.">Авиаслалом</button>
+                    <button class="prompt-chip" type="button" data-example="Открой пиццерию в городе. Прими 2 заказа, испеки пиццу и подай её гостям за монеты.">Пиццерия</button>
+                    <button class="prompt-chip" type="button" data-example="В лесу панда играет в футбол, строит мост и идёт в питомник">Три приключения</button>
+                  </div>
+                  <details id="drawHero">
+                    <summary>Нарисовать своего героя</summary>
+                    <p>Закрась клетки. Игролаб превратит рисунок в объёмного героя для твоего черновика. В публикации останется обычный герой.</p>
+                    <div class="drawing">
+                      <canvas width="240" height="240" aria-label="Поле рисунка 12 на 12"></canvas>
+                      <div><div class="inks"></div>
+                        <button type="button" class="btn btn--outline btn--sm" id="artExample">Пример</button>
+                        <button type="button" class="btn btn--outline btn--sm" id="clearArt">Очистить</button>
+                      </div>
+                    </div>
+                  </details>
+
+                  <label for="cabIdeaInput" class="sr-only">Твоя идея игры</label>
+                  <div class="prompt-shell">
+                    <textarea id="cabIdeaInput" class="prompt-input" rows="3" maxlength="300" placeholder="Например: Лиса ищет карту, которая покажет путь к старой башне"></textarea>
+                    <div class="prompt-actions prompt-actions--cabinet">
+                      <button type="button" class="btn btn--outline voice-button" data-voice-for="cabIdeaInput"
+                        aria-pressed="false" aria-describedby="cabVoiceStatus">Ввод голосом</button>
+                      <button type="button" class="btn btn--outline" id="surpriseMeBtn">Удиви меня</button>
+                      <button type="submit" class="btn btn--accent" id="cabCreateSubmit">Создать игру <span class="btn-arrow">→</span></button>
+                    </div>
+                  </div>
+                  <p class="voice-status" id="cabVoiceStatus" role="status"></p>
+                  <div class="gen-bar" id="cabGenBar" aria-live="polite">
+                    <span>Собираем твою игру...</span>
+                    <div class="gen-track"></div>
+                  </div>
+                  <div id="cabCreateFeedback" class="studio-feedback" role="status"></div>
+                </form>
+
+                <form class="inspiration-card surprise-quiz" id="surpriseQuiz" hidden novalidate>
+                  <div class="surprise-quiz-head">
+                    <span class="modal-badge" id="surpriseProgress">1 из 3</span>
+                    <button type="button" class="btn btn--outline btn--sm" id="surpriseCloseBtn">Закрыть</button>
+                  </div>
+                  <h2 class="step-title" id="surpriseQuestion" tabindex="-1"></h2>
+                  <div class="chips-list" id="surpriseOptions"></div>
+                  <label for="surpriseAnswer" class="sr-only">Твой ответ</label>
+                  <input id="surpriseAnswer" class="text-input" type="text" maxlength="90" autocomplete="off"
+                    placeholder="Выбери вариант выше или напиши свой ответ..." />
+                  <div class="surprise-quiz-actions">
+                    <button type="button" class="btn btn--outline btn--sm" id="surpriseBackBtn" hidden>← Назад</button>
+                    <button type="submit" class="btn btn--accent btn--sm" id="surpriseNextBtn">Далее →</button>
+                  </div>
+                  <p id="surpriseStatus" class="studio-feedback" role="status"></p>
+                </form>
+              </div>
+
+              <!-- Вкладка 3: Редактировать игру -->
+              <div class="cab-panel" id="cab-panel-edit">
+                <h1 class="cab-title">Редактировать игру</h1>
+                <div class="field">
+                  <label for="editGameSelect">Выбери черновик</label>
+                  <select id="editGameSelect" class="text-input"></select>
+                </div>
+                <div class="field">
+                  <label for="editGameIdea">Что изменить в игре?</label>
+                  <p id="editOriginalIdea" class="step-text"></p>
+                  <div id="draftHistory" hidden>
+                    <button class="btn btn--outline btn--sm" type="button" id="undoDraft">↶ Отменить правку</button>
+                    <button class="btn btn--outline btn--sm" type="button" id="redoDraft">↷ Вернуть правку</button>
+                  </div>
+                  <textarea id="editGameIdea" class="text-input" rows="3" maxlength="220" placeholder="Например: сделай героя роботом и убери препятствия" aria-describedby="editGameFeedback"></textarea>
+                </div>
+                <div id="editGameFeedback" class="studio-feedback" role="status" style="margin-bottom:12px;"></div>
+                <div class="page-actions">
+                  <button type="button" class="btn btn--outline voice-button" data-voice-for="editGameIdea"
+                    aria-pressed="false" aria-describedby="editVoiceStatus">Ввод голосом</button>
+                  <button type="button" class="btn btn--dark" id="saveEditGameBtn">Применить и сыграть</button>
+                  <button type="button" class="btn btn--outline" id="previewEditedGameBtn">Открыть предпросмотр</button>
+                </div>
+                <p class="voice-status" id="editVoiceStatus" role="status"></p>
+              </div>
+
+              <!-- Вкладка 4: Помощь с идеей -->
+              <div class="cab-panel" id="cab-panel-idea-help">
+                <h1 class="cab-title">Помощь с идеей</h1>
+                <p class="studio-sub">Вспомни игру, которая тебе нравится. Выбери, что из неё вдохновит твою собственную игру.</p>
+                <form id="inspirationLookup" class="inspiration-card">
+                  <label for="gameReference">Название игры или прямая ссылка Roblox</label>
+                  <div class="inspiration-row">
+                    <input id="gameReference" class="text-input" maxlength="500" required
+                      autocomplete="off" placeholder="Например, Adopt Me!">
+                    <button type="submit" class="btn btn--accent">Разобрать идею</button>
+                  </div>
+                  <p id="inspirationStatus" class="studio-feedback" role="status"></p>
+                </form>
+                <form id="inspirationAnswers" class="inspiration-card" hidden>
+                  <h2 id="inspirationTitle" class="step-title" tabindex="-1"></h2>
+                  <p id="inspirationDescription" class="step-text" hidden></p>
+                  <label for="inspirationLiked" id="inspirationLikedLabel"></label>
+                  <textarea id="inspirationLiked" class="text-input" rows="2" maxlength="65" required></textarea>
+                  <label for="inspirationBorrow" id="inspirationBorrowLabel"></label>
+                  <textarea id="inspirationBorrow" class="text-input" rows="2" maxlength="90" required></textarea>
+                  <button type="submit" class="btn btn--accent">Перенести идею в студию</button>
+                </form>
+              </div>
+
+            </div>
+          </div>
+      </section>
+    </div>
+
+    <div id="screen-messenger" class="screen-view">
+      <section class="cabinet-page messenger-page" aria-label="Мессенджер и лента игр">
+        <div class="fb-shell">
+          <!-- Левая колонка навигации (структура Facebook) -->
+          <aside class="fb-sidebar-left" aria-label="Меню мессенджера">
+            <button type="button" class="fb-user-pill" id="fbMiniProfileBtn">
+              <span class="fb-avatar" id="fbMiniAvatar" data-hero="fox">ЛС</span>
+              <span class="fb-user-pill-text">
+                <strong id="fbMiniUserName">Игрок</strong>
+                <span>Открыть мой профиль</span>
+              </span>
+            </button>
+
+            <nav class="fb-nav" aria-label="Разделы ленты">
+              <button type="button" class="fb-nav-btn is-active" data-fb-nav="feed" aria-current="page">Лента</button>
+              <button type="button" class="fb-nav-btn" data-fb-nav="profile" id="fbProfileBtn">Профиль</button>
+              <button type="button" class="fb-nav-btn" data-fb-nav="games" id="fbGamesFeedBtn">Игры детей</button>
+            </nav>
+
+            <div class="fb-shortcuts">
+              <div class="fb-shortcuts-label">Твоя мастерская</div>
+              <button type="button" class="fb-nav-btn fb-nav-btn--sub" id="fbGoMyGamesBtn">Мои черновики</button>
+              <button type="button" class="fb-nav-btn fb-nav-btn--sub" id="fbGoCreateGameBtn">Создать 3D-игру</button>
+            </div>
+          </aside>
+
+          <!-- Центральная колонка: Мой профиль, форма создания поста и лента -->
+          <div class="fb-feed-column">
+            <section class="fb-card fb-profile-card" id="fbProfilePanel" hidden aria-labelledby="fbProfileName">
+              <div class="fb-profile-cover" id="fbProfileCover" data-hero="fox"></div>
+              <div class="fb-profile-body">
+                <div class="fb-profile-header">
+                  <span class="fb-avatar fb-avatar--lg" id="fbProfileAvatar" data-hero="fox">ЛС</span>
+                  <div class="fb-profile-identity">
+                    <span class="fb-profile-badge">Мой профиль · Автор Игролаба</span>
+                    <h1 class="fb-profile-name" id="fbProfileName">Игрок</h1>
+                    <p class="fb-profile-bio" id="fbProfileBio"></p>
+                  </div>
+                  <div class="fb-profile-actions">
+                    <button type="button" class="btn btn--outline btn--sm" id="fbToggleEditProfile">Редактировать профиль</button>
+                    <button type="button" class="btn btn--outline btn--sm" id="fbLogoutBtn">Выйти</button>
+                  </div>
+                </div>
+
+                <p class="fb-feedback" id="fbLogoutFeedback" role="status" hidden></p>
+                <form class="fb-profile-edit" id="fbProfileForm" hidden novalidate>
+                  <div class="fb-field-group">
+                    <span class="fb-field-label">Аватар</span>
+                    <div class="fb-avatar-picker" role="group" aria-label="Выбор аватара">
+                      <button type="button" class="helper-opt is-selected" data-avatar-choice="fox" aria-pressed="true"><span aria-hidden="true">🦊</span> Лиса</button>
+                      <button type="button" class="helper-opt" data-avatar-choice="robot" aria-pressed="false"><span aria-hidden="true">🤖</span> Робот</button>
+                      <button type="button" class="helper-opt" data-avatar-choice="crab" aria-pressed="false"><span aria-hidden="true">🦀</span> Краб</button>
+                      <button type="button" class="helper-opt" data-avatar-choice="cat" aria-pressed="false"><span aria-hidden="true">🐱</span> Кот</button>
+                    </div>
+                  </div>
+                  <div class="fb-field-group">
+                    <label class="fb-field-label" for="fbAvatarFile">Своя картинка</label>
+                    <div class="fb-avatar-upload">
+                      <input id="fbAvatarFile" class="text-input" type="file" accept=".png,.jpeg,.jpg,image/png,image/jpeg"
+                        aria-describedby="fbAvatarHelp">
+                      <img id="fbAvatarPreview" alt="Предпросмотр аватара" width="56" height="56" hidden>
+                    </div>
+                    <p class="fb-avatar-help" id="fbAvatarHelp">PNG, JPEG или JPG до 8 МБ. Картинку увидят в ленте.</p>
+                  </div>
+                  <div class="fb-field-group">
+                    <label class="fb-field-label" for="fbNicknameInput">Никнейм в ленте</label>
+                    <input id="fbNicknameInput" class="text-input" type="text" maxlength="28" required autocomplete="nickname">
+                  </div>
+                  <div class="fb-field-group">
+                    <label class="fb-field-label" for="fbBioInput">О себе (до 140 символов)</label>
+                    <input id="fbBioInput" class="text-input" type="text" maxlength="140" placeholder="Например: Придумываю космические станции и лесные загадки" />
+                  </div>
+                  <div class="fb-edit-actions">
+                    <button type="submit" class="btn btn--accent btn--sm" id="fbSaveProfileBtn">Сохранить</button>
+                    <button type="button" class="btn btn--outline btn--sm" id="fbCancelProfileEdit">Отмена</button>
+                  </div>
+                  <p class="fb-feedback" id="fbProfileFeedback" role="status"></p>
+                </form>
+
+                <div class="fb-profile-stats" aria-label="Статистика автора">
+                  <div class="fb-stat-box"><strong id="fbStatPosts">0</strong><span>Постов</span></div>
+                  <div class="fb-stat-box"><strong id="fbStatGames">0</strong><span>Игр в ленте</span></div>
+                  <div class="fb-stat-box"><strong id="fbStatLikes">0</strong><span>Лайков</span></div>
+                  <div class="fb-stat-box"><strong id="fbStatComments">0</strong><span>Комментариев</span></div>
+                </div>
+
+                <div class="fb-profile-drafts-wrap">
+                  <h2 class="fb-section-subtitle">Мои 3D-игры — выложить в ленту</h2>
+                  <div class="fb-profile-drafts" id="fbProfileDrafts"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="fb-card fb-composer" aria-label="Создание публикации">
+              <form id="fbComposerForm" novalidate>
+                <div class="fb-composer-top">
+                  <span class="fb-avatar" id="fbComposerAvatar" data-hero="fox">ЛС</span>
+                  <label class="sr-only" for="fbPostInput">Текст публикации</label>
+                  <textarea id="fbPostInput" class="text-input fb-composer-input" rows="2" maxlength="360"
+                    placeholder="Чем хочешь поделиться?"></textarea>
+                </div>
+
+                <div class="fb-attached-preview" id="fbAttachedCard" hidden>
+                  <span class="fb-mini-cover" id="fbAttachedCover" data-theme="forest">3D</span>
+                  <div class="fb-attached-info">
+                    <strong id="fbAttachedTitle">Название игры</strong>
+                    <span id="fbAttachedMeta">Описание мира</span>
+                  </div>
+                  <button type="button" class="btn btn--outline btn--sm" id="fbDetachGameBtn">Убрать</button>
+                </div>
+
+                <div class="fb-composer-bar">
+                  <div class="fb-attach-group">
+                    <label for="fbGamePicker" class="fb-attach-label">Выложить игру:</label>
+                    <select id="fbGamePicker" class="text-input fb-game-select">
+                      <option value="">Без игры — только текст</option>
+                    </select>
+                  </div>
+                  <button type="submit" class="btn btn--accent btn--sm" id="fbPublishBtn">Опубликовать</button>
+                </div>
+                <p class="fb-feedback" id="fbComposerFeedback" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+
+            <div class="fb-stream-bar">
+              <h2 class="fb-stream-title" id="fbStreamTitle">Лента сообщества</h2>
+              <button type="button" class="btn btn--outline btn--sm" id="fbResetFilterBtn" hidden>Показать всю ленту</button>
+            </div>
+
+            <div class="fb-feed-list" id="fbFeedList"></div>
+          </div>
+
+          <!-- Правая колонка: популярные игры и авторы -->
+          <aside class="fb-sidebar-right" aria-label="Популярные игры и авторы">
+            <section class="fb-card fb-side-card">
+              <h2 class="fb-side-title">Популярные игры</h2>
+              <div class="fb-side-list" id="fbPopularList"></div>
+            </section>
+            <section class="fb-card fb-side-card">
+              <h2 class="fb-side-title">Авторы в ленте</h2>
+              <div class="fb-side-list" id="fbAuthorsList"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       ФУТЕР
+       ======================================================================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <button type="button" class="brand-btn" data-logo-home aria-label="Игролаб — на главную">
+        <img src="./logo-mark.png" alt="Логотип Игролаб" class="brand-logo-img" style="height:36px;" />
+        <span class="brand-wordmark">
+          <span class="brand-name" style="font-size:18px;">Игролаб<span class="brand-dot">.</span></span>
+          <span class="brand-sub">Детская лаборатория игр</span>
+        </span>
+      </button>
+
+      <nav class="footer-links" aria-label="Ссылки в подвале">
+        <button type="button" class="footer-link" data-scroll-studio>Студия</button>
+        <a class="footer-link" href="./credits.html" target="_blank" rel="noopener">Авторы 3D</a>
+        <button type="button" class="footer-link" data-scroll-section="arcade">Игры других детей</button>
+        <button type="button" class="footer-link" data-go-screen="pricing">Подписки</button>
+        <button type="button" class="footer-link" id="footerCabinetBtn">Кабинет</button>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       МОДАЛЬНОЕ ОКНО ИНТЕРАКТИВНОЙ ИГРЫ / ДЕМО-ПРЕДПРОСМОТРА
+       ======================================================================== -->
+  <div class="modal-backdrop" id="gameModal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <span class="modal-badge" id="modalBadge">Демо-игра</span>
+          <h3 class="modal-title" id="modalTitle">Название игры</h3>
+        </div>
+        <button type="button" class="btn btn--outline btn--sm" id="gameMenu" aria-controls="questViewControls">Меню ↓</button>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Закрыть">×</button>
+      </div>
+
+      <div class="modal-body" id="storyPlayer">
+        <div class="art-placeholder modal-scene-slot">
+          <div class="art-placeholder-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <path d="M21 15l-5-5L5 21"/>
+            </svg>
+          </div>
+          <div class="art-placeholder-title" id="modalSceneHint">Иллюстрация сцены</div>
+          <div class="art-placeholder-sub">Здесь появится сгенерированная картинка для этого шага</div>
+        </div>
+
+        <div class="modal-story">
+          <div class="modal-step-tag" id="modalStepTag">Сцена 1</div>
+          <p class="modal-story-text" id="modalStoryText"></p>
+        </div>
+
+        <div class="modal-choices" id="modalChoices"></div>
+        <div class="modal-ending" id="modalEndingNote" hidden></div>
+        <div class="modal-actions" id="modalActions"></div>
+      </div>
+      <section id="questPlayer" hidden>
+        <p id="questGoal"></p>
+        <div class="quest-remix-bar" id="questRemixBar" hidden>
+          <div class="quest-remix-row">
+            <span id="questRemixCaption"></span>
+            <button type="button" class="quest-origin-link" id="questOpenOriginBtn">Открыть исходную игру →</button>
+          </div>
+          <p id="questOriginFeedback" role="status"></p>
+        </div>
+        <div class="quest-stage">
+          <canvas id="questCanvas" aria-label="Игровая 3D-сцена" tabindex="-1"></canvas>
+          <div class="quest-controls" id="questControls" aria-label="Управление">
+            <button type="button" data-direction="up" aria-label="Вперёд">↑</button>
+            <button type="button" data-direction="left" aria-label="Налево">←</button>
+            <button type="button" data-direction="down" aria-label="Назад">↓</button>
+            <button type="button" data-direction="right" aria-label="Направо">→</button>
+          </div>
+          <button type="button" class="btn btn--accent btn--sm" id="travelZone" hidden>В соседнюю зону →</button>
+          <button type="button" class="btn btn--accent" id="nextSector">Дальше →</button>
+          <p id="questStatus" role="status">Загружаем 3D-мир…</p>
+        </div>
+        <div class="quest-view-controls" id="questViewControls" hidden>
+          <label for="questView">Камера</label>
+          <select class="text-input" id="questView">
+            <option value="follow">За героем</option>
+            <option value="first">От первого лица</option>
+            <option value="map">Обзор карты</option>
+          </select>
+          <button type="button" class="btn btn--outline btn--sm" id="questMouseLock" aria-pressed="false">Захватить мышь</button>
+          <button type="button" class="btn btn--outline btn--sm" id="gameSound" aria-label="Звук игры"></button>
+          <button type="button" class="btn btn--outline btn--sm" id="questFullscreen">На весь экран</button>
+          <p class="quest-keyboard"><span class="quest-hint-desktop">WASD — движение. Мышь — обзор. Esc — отпустить мышь.</span><span class="quest-hint-touch">Стрелки — движение. Свайп по сцене — обзор.</span></p>
+          <p id="questViewFeedback" role="status" hidden></p>
+        </div>
+        <form class="quest-editor" id="programEdit" hidden>
+          <label for="programChange">Что поменять в игре?</label>
+          <textarea class="text-input" id="programChange" rows="2" maxlength="300" required placeholder="Например, сделай ночь и добавь ещё один заказ"></textarea>
+          <div class="quest-editor-actions">
+            <button type="button" class="btn btn--outline voice-button" data-voice-for="programChange" aria-pressed="false" aria-describedby="programVoice">Ввод голосом</button>
+            <button type="submit" class="btn btn--accent">Применить и сыграть</button>
+            <button type="button" class="btn btn--outline" id="programCancel">Отмена</button>
+          </div>
+          <p class="voice-status" id="programVoice" role="status"></p>
+          <p class="quest-object-feedback" id="programFeedback" role="status"></p>
+        </form>
+        <div class="quest-editor" id="questEditor" hidden>
+          <label for="questObject">Нажми на объект в игре или выбери его здесь</label>
+          <select class="text-input" id="questObject"></select>
+          <form id="questObjectForm" hidden>
+            <div id="quickEdits">
+              <button type="button" data-edit="Перемести влево">← Влево</button>
+              <button type="button" data-edit="Перемести в центр">В центр</button>
+              <button type="button" data-edit="Перемести вправо">Вправо →</button>
+              <button type="button" data-edit="Удали предмет">Убрать</button>
+            </div>
+            <label for="questObjectPrompt">Что изменить?</label>
+            <textarea class="text-input" id="questObjectPrompt" rows="2" maxlength="200" required
+              placeholder="Например: замени на кристалл"></textarea>
+            <div class="quest-editor-actions">
+              <button type="button" class="btn btn--outline voice-button" data-voice-for="questObjectPrompt"
+                aria-pressed="false" aria-describedby="questObjectVoice">Ввод голосом</button>
+              <button type="submit" class="btn btn--accent" id="applyQuestObject">Применить и сыграть</button>
+              <button type="button" class="btn btn--outline" id="cancelQuestObject">Отмена</button>
+            </div>
+            <p class="voice-status" id="questObjectVoice" role="status"></p>
+          </form>
+          <p class="quest-object-feedback" id="questObjectFeedback" role="status"></p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--outline btn--sm" id="restartQuest">Сыграть заново</button>
+          <button type="button" class="btn btn--outline btn--sm" id="remixQuest" hidden>Сделать по-своему</button>
+          <button type="button" class="btn btn--outline btn--sm" id="reviseQuest">Редактировать</button>
+          <button type="button" class="btn btn--outline btn--sm" id="shareQuestFeed">В мессенджер</button>
+          <button type="button" class="btn btn--accent btn--sm" id="publishQuest">Опубликовать игру</button>
+        </div>
+        <p id="publishFeedback" role="status"></p>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="deleteDraft" aria-labelledby="deleteHeading">
+    <h2 id="deleteHeading">Удалить игру?</h2>
+    <strong id="deleteName"></strong>
+    <p>Игра и её прогресс исчезнут из «Моих игр». Публикации останутся в ленте.</p>
+    <p role="alert"></p>
+    <form method="dialog"><button class="btn btn--outline" autofocus>Отмена</button>
+    <button type="button" class="btn btn--sm" data-confirm-delete>Удалить игру</button></form>
+  </dialog>
+  <script src="./device.js"></script>
+  <script src="./music.js"></script>
+  <script src="./voice-input.js"></script>
+  <script src="./art.js"></script>
+  <script src="./studio-extras.js"></script>
+  <script src="./messenger-ui.js"></script>
+  <script>
+    /* ========================================================================
+       1. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И ХРАНИЛИЩЕ
+       ======================================================================== */
+    const DRAFTS_KEY = 'igrolab_drafts_v1';
+    let sessionUser = null;
+    let authMode = 'login';
+    const voiceInput = setupVoiceInput();
+    for (const button of document.querySelectorAll('[data-example]')) {
+      button.addEventListener('click', () => {
+        voiceInput.cancel();
+        const field = document.getElementById('cabIdeaInput');
+        field.value = button.dataset.example;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.focus();
+      });
+    }
+
+    const ARCADE_GAMES = [
+      {
+        id: 'space-cat',
+        title: 'Космо-кот и метеоры',
+        author: '@Миша_9',
+        coverAlt: 'Космо-кот в скафандре летит рядом с ракетой',
+        gameSpec: {
+          theme: 'space', hero: 'cat', item: 'star', count: 5, mission: 'deliver',
+          obstacles: 2, speed: 4, mode: 'quest', difficulty: 'normal',
+          story: 'Собери пять звёзд на орбитальной станции и донеси их до светящегося портала.',
+        },
+      },
+      {
+        id: 'fire-fox',
+        title: 'Тайна лесной тропы',
+        author: '@Алиса_Лис',
+        coverAlt: 'Лиса с картой на лесной тропе у старой башни',
+        gameSpec: {
+          theme: 'forest', hero: 'fox', item: 'key', count: 4, mission: 'deliver',
+          obstacles: 2, speed: 3, mode: 'patrol', difficulty: 'easy',
+          story: 'Найди выход из леса. Пробирайся мимо роботов и прячься за деревьями.',
+        },
+      },
+      {
+        id: 'crab-castle',
+        title: 'Подводный замок краба',
+        author: '@Тёма_8бит',
+        coverAlt: 'Красный краб с золотым ключом у ворот подводного замка',
+        gameSpec: {
+          theme: 'ocean', hero: 'crab', item: 'shell', count: 4, mission: 'rescue',
+          obstacles: 2, speed: 3, mode: 'quest', difficulty: 'normal',
+          story: 'Собери ракушки на рифе и доберись до друга у арки замка.',
+        },
+      },
+    ];
+
+    let shelf={drafts:[],rev:0};
+    let pendingLegacy=[];
+    function oldDrafts(){
+      if(!deviceStore.legacy(DRAFTS_KEY))return pendingLegacy;
+      try {
+        const list=JSON.parse(deviceStore.legacy(DRAFTS_KEY)||'[]');
+        return Array.isArray(list)?list.filter(d=>d?.id&&d?.gameSpec):[];
+      } catch {return [];}
+    }
+    function loadAllDrafts(){
+      return [...shelf.drafts,...oldDrafts().filter(d=>!d.owner&&!shelf.drafts.some(x=>x.id===d.id))];
+    }
+    function loadDrafts(){
+      return loadUser()?loadAllDrafts():[];
+    }
+    async function clearMigrated(removed){
+      const old=oldDrafts();
+      const remaining=old.filter(d=>!(removed===d.id&&!d.owner)&&!shelf.drafts.some(x=>x.id===d.id&&(!d.owner||x.owner===d.owner)));
+      if(old.length===remaining.length)return;
+      if(remaining.length===0&&deviceStore.legacy(DRAFTS_KEY))deviceStore.forget(DRAFTS_KEY);
+      else await deviceStore.set(DRAFTS_KEY,remaining.length?JSON.stringify(remaining):null);
+      pendingLegacy=remaining;
+    }
+    async function enterAccount(user){
+      const remote=await gameApi('drafts');
+      const notice=document.getElementById('migrationNotice');
+      notice.hidden=true;
+      pendingLegacy=[];
+      try{
+        if(!deviceStore.legacy(DRAFTS_KEY))pendingLegacy=JSON.parse(await deviceStore.get(DRAFTS_KEY)||'[]');
+        const additions=oldDrafts().filter(d=>d.owner===user.login&&!remote.drafts.some(x=>x.id===d.id));
+        if(additions.length&&remote.drafts.length<20){
+          const drafts=[...remote.drafts,...additions].slice(0,20);
+          const {rev}=await gameApi('drafts',{rev:remote.rev,drafts});
+          remote.rev=rev;
+          remote.drafts=drafts;
+        }
+        shelf=remote;
+        await clearMigrated();
+        if(oldDrafts().some(d=>d.owner===user.login)){
+          notice.textContent='Для старых игр не хватает места. Освободи место в профиле и обнови страницу.';
+          notice.hidden=false;
+        }
+      }catch{
+        if(!Array.isArray(pendingLegacy))pendingLegacy=[];
+        notice.textContent='Не удалось перенести все старые игры. Сохрани данные этого браузера и попробуй войти позже.';
+        notice.hidden=false;
+      }
+      shelf=remote;
+      sessionUser=user;
+    }
+    async function saveDrafts(list,remove){
+      const user=sessionUser;
+      const drafts=list.filter(item=>item.owner===user.login);
+      const {rev}=await gameApi('drafts',{rev:shelf.rev,drafts,remove});
+      if(user!==sessionUser)throw new Error('Войди в свой профиль ещё раз.');
+      shelf={...shelf,drafts,rev};
+      await clearMigrated();
+    }
+
+
+    const deleteDialog=document.getElementById('deleteDraft');
+    function confirmDraftRemoval(draft) {
+      const login=loadUser()?.login;
+      if(draft.owner&&login!==draft.owner)return;
+      const button=deleteDialog.querySelector('[data-confirm-delete]');
+      const error=deleteDialog.querySelector('[role=alert]');
+      deleteDialog.querySelector('strong').textContent=draft.idea;
+      error.textContent='';
+      button.onclick=async()=>{
+        if(login!==loadUser()?.login)return deleteDialog.close();
+        button.disabled=true;
+        try{
+          const {deletionInfo}=await import('./world-session.mjs');
+          const info=draft.owner?await deletionInfo(login,draft.id,shelf.worldRevs?.[draft.id]||0):null;
+          await saveDrafts(loadAllDrafts().filter(item=>item.id!==draft.id),info?.remove);
+          if(info)await deviceStore.set(info.key,null);
+          if(!draft.owner)await clearMigrated(draft.id);
+          scenePreviews.delete(draft.id);
+          deleteDialog.close();
+          renderMyGames();
+          renderCabinetGames();
+          populateEditSelect();
+          studioControls?.refreshLegacyBanner();
+          messengerUI?.refresh();
+        }catch(failure){
+          error.textContent=failure.message||'Не удалось удалить игру. Проверь связь и попробуй снова.';
+        }finally{button.disabled=false;}
+      };
+      deleteDialog.showModal();
+    }
+
+    async function claimDraftOwnership(draftId) {
+      const login = loadUser()?.login;
+      if (!login) return;
+      const updated = loadAllDrafts().map(draft => {
+        if (!draft?.owner && (!draftId || draft.id === draftId)) {
+          return { ...draft, owner: login };
+        }
+        return draft;
+      });
+      if(updated.filter(d=>d.owner===login).length>20)throw new Error('В профиле помещается 20 игр. Освободи место и повтори.');
+      await saveDrafts(updated);
+      renderMyGames();
+      renderCabinetGames();
+      populateEditSelect();
+      studioControls?.refreshLegacyBanner();
+    }
+
+    function loadUser() {
+      return sessionUser;
+    }
+
+    async function signOut() {
+      await gameApi('session', { action: 'logout' });
+      sessionUser = null;
+      pixelArt.clear();
+      pendingLegacy=[];
+      shelf={drafts:[],rev:0};
+      scenePreviews.clear();
+      syncUserHeader();
+      renderMyGames();
+    }
+
+    function formatDate(ts) {
+      try {
+        return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+      } catch (e) { return 'Сохранено'; }
+    }
+
+    const BADGE_DIFFICULTIES = { easy: 'Лёгкая', normal: 'Обычная', hard: 'Сложная' };
+
+    function buildPreviewGame(draft) {
+      if (draft.gameSpec) {
+        const kind = gameKind(draft.gameSpec);
+        const diff = BADGE_DIFFICULTIES[draft.gameSpec.difficulty] || 'Обычная';
+        const demoNote = draft.source === 'demo' ? ' · Демо без ИИ' : '';
+        return {
+          title: draft.gameSpec.title,
+          badge: `${kind} · ${diff}${demoNote} · Версия ${draft.version}`,
+          gameSpec: draft.gameSpec,
+          draftId: draft.id, art:draft.art,
+          version: draft.version,
+          remixOf: draft.remixOf || null,
+        };
+      }
+      const idea = draft.idea;
+      return {
+        id: draft.id,
+        title: idea,
+        badge: 'Демо-предпросмотр',
+        isDraftPreview: true,
+        startNode: 'start',
+        nodes: {
+          start: {
+            tag: 'Сцена 1 • Старт твоей игры',
+            sceneHint: `Будущая иллюстрация: «${idea}»`,
+            text: `История начинается: «${idea}». Что герой сделает в первую очередь?`,
+            choices: [
+              { label: 'Осмотреть мир и найти подсказку', next: 'clue' },
+              { label: 'Сразу отправиться в приключение', next: 'rush' }
+            ]
+          },
+          clue: {
+            tag: 'Сцена 2 • Находка',
+            sceneHint: 'Будущая иллюстрация: находка и тайный проход',
+            text: 'Отличный ход! Герой нашёл светящийся компас и заметил скрытый проход.',
+            choices: [
+              { label: 'Пойти в скрытый проход', next: 'win_secret' },
+              { label: 'Позвать друга на помощь', next: 'win_team' }
+            ]
+          },
+          rush: {
+            tag: 'Сцена 2 • Испытание',
+            sceneHint: 'Будущая иллюстрация: преграда на пути',
+            text: 'Впереди неожиданная преграда! Как герой с ней справится?',
+            choices: [
+              { label: 'Перепрыгнуть с разбега', next: 'win_secret' },
+              { label: 'Придумать хитрый обход', next: 'win_team' }
+            ]
+          },
+          win_secret: {
+            tag: 'Финал • Победа',
+            sceneHint: 'Будущая иллюстрация: победный финал',
+            text: `Идея «${idea}» сработала отлично: герой получил награду и завершил квест!`,
+            ending: 'Это демо-предпросмотр твоей игры. Ты можешь сыграть ещё раз или изменить идею.'
+          },
+          win_team: {
+            tag: 'Финал • Командная победа',
+            sceneHint: 'Будущая иллюстрация: командная победа',
+            text: `Вместе с новым другом герой довёл историю «${idea}» до классной концовки!`,
+            ending: 'Это демо-предпросмотр твоей игры. Попробуй дописать детали в студии.'
+          }
+        }
+      };
+    }
+
+    /* ========================================================================
+       2. НАВИГАЦИЯ ПО ЭКРАНАМ ПРОТОТИПА И КЛИКАБЕЛЬНЫЙ ЛОГОТИП
+       ======================================================================== */
+    let currentScreen = 'landing';
+    let pendingWorkspace = null;
+    let pendingRemixId = null;
+    let messengerUI;
+    let studioControls;
+    let studioBusy = false;
+
+    function goToScreen(screenId, opts = {}) {
+      voiceInput.cancel();
+      currentScreen = screenId;
+      if (screenId !== 'auth') pendingWorkspace = null;
+      document.body.classList.toggle('workspace-active', screenId === 'cabinet' || screenId === 'messenger');
+      document.querySelectorAll('.screen-view').forEach((el) => {
+        el.classList.toggle('is-active', el.id === 'screen-' + screenId);
+      });
+      document.querySelectorAll('[data-workspace]').forEach((button) => {
+        if (button.dataset.workspace === screenId) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+
+      if (screenId === 'cabinet') {
+        renderCabinetGames();
+        populateEditSelect();
+        studioControls?.refreshLegacyBanner();
+      }
+      if (screenId === 'messenger') {
+        messengerUI?.refresh();
+      }
+      if (screenId === 'landing') {
+        renderMyGames();
+        renderPublishedGames();
+      }
+
+      if (!opts.keepScroll) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    }
+
+    // Кликабельный логотип слева в углу — всегда возвращает на главный лендинг
+    document.querySelectorAll('[data-logo-home]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        goToScreen('landing');
+      });
+    });
+
+    document.querySelectorAll('[data-go-screen]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        goToScreen(btn.dataset.goScreen);
+      });
+    });
+
+    function scrollToLandingSection(sectionId, focusInput = false) {
+      if (currentScreen !== 'landing') {
+        goToScreen('landing', { keepScroll: true });
+      }
+      document.getElementById(sectionId).scrollIntoView({ block: 'start' });
+      if (focusInput && matchMedia('(pointer: fine)').matches) {
+        document.getElementById('ideaInput').focus({ preventScroll: true });
+      }
+    }
+
+    function bindStudioScroll(root = document) {
+      root.querySelectorAll('[data-start-game]').forEach((btn) => {
+        btn.addEventListener('click', () => openWorkspace('cabinet', 'create'));
+      });
+      root.querySelectorAll('[data-scroll-studio]').forEach((btn) => {
+        btn.addEventListener('click', () => scrollToLandingSection('studio', true));
+      });
+      root.querySelectorAll('[data-scroll-section]').forEach((btn) => {
+        btn.addEventListener('click', () => scrollToLandingSection(btn.dataset.scrollSection, false));
+      });
+    }
+
+    function openRegistration() {
+      setAuthMode('register');
+      goToScreen('auth');
+      document.getElementById('authHeading').focus({ preventScroll: true });
+    }
+
+    function openWorkspace(screen, tab = 'my-games', idea) {
+      if (!loadUser()?.login) {
+        pendingWorkspace = { screen, tab, idea };
+        openRegistration();
+        return;
+      }
+      if (screen === 'cabinet') switchCabinetTab(tab);
+      goToScreen(screen);
+      if (screen === 'cabinet' && tab === 'create' && idea !== undefined) {
+        document.getElementById('cabIdeaInput').value = idea;
+        document.querySelector('#cabCreateForm button[type=submit]').focus({ preventScroll: true });
+      }
+    }
+
+    document.querySelectorAll('[data-workspace]').forEach((button) => {
+      button.addEventListener('click', () => openWorkspace(button.dataset.workspace));
+    });
+    document.getElementById('navAuthBtn').addEventListener('click', () => {
+      if (currentScreen !== 'auth') openWorkspace('cabinet');
+      else openRegistration();
+    });
+    document.getElementById('footerCabinetBtn').addEventListener('click', () => openWorkspace('cabinet'));
+
+    function syncUserHeader() {
+      document.getElementById('navAuthBtn').textContent = loadUser()?.login ? 'Кабинет' : 'Войти';
+    }
+
+    function initScrollReveal() {
+      if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '0px 0px 40px', threshold: 0 });
+      document.documentElement.classList.add('motion-ready');
+      document.querySelectorAll('.reveal').forEach((el) => obs.observe(el));
+    }
+
+    /* ========================================================================
+       4. ИГРЫ ДРУГИХ ДЕТЕЙ, МОИ ИГРЫ И СОЗДАНИЕ ЧЕРНОВИКОВ
+       ======================================================================== */
+    async function upsertDraft(ideaText, result, draftId, extra = {}) {
+      const drafts = loadAllDrafts();
+      const login = loadUser()?.login;
+      const idx = draftId ? drafts.findIndex(d => d.id === draftId) : -1;
+      if (draftId && idx === -1) throw new Error('Этот черновик уже удалён.');
+      if (drafts[idx]?.owner && drafts[idx].owner !== login) throw new Error('Открой черновик под своим профилем.');
+      let draft;
+      if (idx !== -1) {
+        draft = { ...drafts[idx], idea: ideaText, updatedAt: Date.now() };
+        if (draft.gameSpec) {
+          const snapshot = {gameSpec:draft.gameSpec, source:draft.source};
+          const past = draft.past || [];
+          const future = draft.future || [];
+          draft.past = extra.undo ? past.slice(0,-1) : [...past,snapshot].slice(-8);
+          draft.future = extra.undo ? [...future,snapshot] : extra.redo ? future.slice(0,-1) : [];
+        }
+        drafts.splice(idx, 1);
+      } else {
+        const id = 'draft-' + Array.from(crypto.getRandomValues(new Uint32Array(2)), part => part.toString(16)).join('-');
+        draft = {
+          id,
+          idea: ideaText,
+          updatedAt: Date.now(),
+          ...(login ? { owner: login } : {}),
+          ...(extra.remixOf ? { remixOf: extra.remixOf } : {}),
+        };
+      }
+      if(extra.art)draft.art=extra.art;
+      draft.owner = login;
+      draft.gameSpec = result.game;
+      draft.source = result.source;
+      draft.version = (draft.version || 0) + 1;
+      drafts.unshift(draft);
+      if(drafts.filter(item=>item.owner===login).length>20)throw new Error('В профиле уже 20 игр. Освободи место.');
+      await saveDrafts(drafts);
+      confirmSaved(result);
+      renderMyGames();
+      renderCabinetGames();
+      populateEditSelect();
+      studioControls?.refreshLegacyBanner();
+      return draft;
+    }
+
+    const pendingOrders=new Map(), saveReceipts=new WeakMap();
+    function confirmSaved(result){
+      const key=saveReceipts.get(result);
+      if(key){sessionStorage.removeItem(key);saveReceipts.delete(result);}
+    }
+    async function gameApi(path, body) {
+      if (location.protocol === 'file:') throw new Error('Запусти Игролаб через сервер, чтобы создавать и публиковать 3D-игры.');
+      if(!['game-specs','game-surprise','game-inspiration'].includes(path))return sendRequest(path,body);
+      if((path==='game-specs'&&!body.current&&!body.worldId||path==='game-surprise'&&body.action!=='questions')&&shelf.drafts.length>=20)
+        throw new Error('В профиле уже 20 игр. Освободи место перед созданием новой.');
+      const bytes=new TextEncoder().encode(JSON.stringify([loadUser()?.login,path,body]));
+      const digest=await crypto.subtle.digest('SHA-256',bytes);
+      const key='igrolab:order:'+Array.from(new Uint8Array(digest)).join('-');
+      if(pendingOrders.has(key))throw new Error('Этот запрос уже выполняется.');
+      const requestId=sessionStorage.getItem(key)||crypto.randomUUID();
+      sessionStorage.setItem(key,requestId);
+      pendingOrders.set(key,requestId);
+      try{return await sendRequest(path,{...body,requestId},key);}
+      finally{pendingOrders.delete(key);}
+    }
+    async function sendRequest(path,body,key){
+      for(let poll=0;poll<=45;poll++){
+        const response = await fetch('/api/v1/' + path, body === undefined ? undefined : {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const result = await response.json();
+        if(key&&response.status===202){await new Promise(resolve=>setTimeout(resolve,3000));continue;}
+        if(key&&result.data?.game)saveReceipts.set(result.data,key);
+        else if(key&&(result.uncertain||response.status>=500)){
+          if(confirm('Запрос мог быть оплачен. Разрешить новую платную попытку при следующем нажатии?'))sessionStorage.removeItem(key);
+        }else if(key&&response.status<500)sessionStorage.removeItem(key);
+        if (!response.ok) throw new Error(result.error?.message || 'Что-то помешало запросу. Попробуй ещё раз.');
+        return result.data;
+      }
+      throw new Error('Игра ещё готовится. Повтори действие, чтобы получить тот же результат.');
+    }
+
+    async function renderPublishedGames() {
+      const grid = document.getElementById('publishedGames');
+      const feedback = document.getElementById('catalogFeedback');
+      if (location.protocol === 'file:') return;
+      try {
+        const catalog = await gameApi('games');
+        const games = catalog.filter(game => game.author !== loadUser()?.login);
+        grid.replaceChildren();
+        grid.hidden = !games.length;
+        feedback.textContent = '';
+        for (const published of games) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'game-card';
+          card.innerHTML = '<span class="published-cover" aria-hidden="true">3D</span><span class="game-meta"><span class="game-title"></span><span class="game-author"></span></span>';
+          card.setAttribute('aria-label', 'Открыть игру «' + published.game.title + '»');
+          card.querySelector('.published-cover').dataset.theme = published.game.theme;
+          showGameCover(card.querySelector('.published-cover'), published.game);
+          card.querySelector('.game-title').textContent = published.game.title;
+          const author = published.nickname || messengerUI?.displayName(published.author) || published.author;
+          card.querySelector('.game-author').textContent = author;
+          addStory(card, published.game);
+          if (published.remixOf) {
+            const note = document.createElement('span');
+            note.className = 'game-remix-note';
+            const originAuthor = published.remixOf.nickname || messengerUI?.displayName(published.remixOf.author) || published.remixOf.author;
+            note.textContent = `По мотивам игры «${published.remixOf.title}» · ${originAuthor}`;
+            card.querySelector('.game-meta').appendChild(note);
+          }
+          const kind = gameKind(published.game);
+          card.addEventListener('click', () => openGameModal({
+            title: published.game.title,
+            badge: `${kind} · ${author}`,
+            gameSpec: published.game,
+            publicationId: published.id,
+            remixOf: published.remixOf || null,
+          }));
+          grid.appendChild(card);
+        }
+        refreshShowcase();
+      } catch {
+        feedback.textContent = 'Общий каталог сейчас недоступен. Его можно открыть повторно с главной.';
+      }
+    }
+
+    const showcase = document.querySelector('#arcade .showcase');
+    const stage = showcase.querySelector('.showcase-stage');
+    let featured = 0;
+
+    function addStory(card, spec) {
+      const description = document.createElement('span');
+      description.className = 'game-story';
+      description.textContent = spec.story || gameKind(spec);
+      card.querySelector('.game-meta').appendChild(description);
+    }
+
+    function refreshShowcase(step = 0) {
+      const cards = [...stage.querySelectorAll('.game-card')];
+      const count = cards.length;
+      featured = (featured + count + step) % count;
+      cards.forEach((card, index) => {
+        const offset = (index - featured + count) % count;
+        const place = offset === 0 ? 'center' : offset === 1 ? 'right' : offset === count - 1 ? 'left' : 'off';
+        card.dataset.place = place;
+        card.inert = place === 'off';
+        card.tabIndex = offset === 0 ? 0 : -1;
+        card.querySelector('.game-story').id = 'story-' + index;
+        card.setAttribute('aria-describedby', 'story-' + index);
+      });
+      const counter = document.getElementById('slideCount');
+      counter.textContent = (featured + 1) + ' / ' + count;
+      const label = document.createElement('span');
+      label.className = 'sr-only';
+      label.textContent = ' · ' + cards[featured].querySelector('.game-title').textContent;
+      counter.appendChild(label);
+    }
+
+    showcase.querySelectorAll('[data-slide]').forEach(button => {
+      button.addEventListener('click', () => refreshShowcase(Number(button.dataset.slide)));
+    });
+    showcase.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      refreshShowcase(event.key === 'ArrowRight' ? 1 : -1);
+      if (stage.contains(event.target)) stage.querySelector('[data-place="center"]').focus({ preventScroll: true });
+    });
+    let swipeStart;
+    stage.addEventListener('touchstart', event => {
+      swipeStart = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    stage.addEventListener('touchend', event => {
+      if (!swipeStart) return;
+      const dx = event.changedTouches[0].clientX - swipeStart.clientX;
+      const dy = event.changedTouches[0].clientY - swipeStart.clientY;
+      swipeStart = null;
+      if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+      if (event.cancelable) event.preventDefault();
+      refreshShowcase(dx < 0 ? 1 : -1);
+    }, { passive: false });
+
+    function renderArcade() {
+      const grid = document.getElementById('arcadeGrid');
+      grid.innerHTML = '';
+      ARCADE_GAMES.forEach(game => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'game-card';
+        card.setAttribute('aria-label', `Открыть игру «${game.title}»`);
+        card.innerHTML = `
+          <img class="game-slot" src="./assets/${game.id}.webp" alt="${game.coverAlt}" width="960" height="600" loading="lazy" decoding="async" />
+          <span class="game-meta">
+            <span class="game-title">${game.title}</span>
+            <span class="game-author">${game.author}</span>
+          </span>
+        `;
+        addStory(card, game.gameSpec);
+        card.addEventListener('click', () => openGameModal({
+          title: game.title, badge: `Демо · ${game.author}`, gameSpec: { ...game.gameSpec, title: game.title },
+        }));
+        grid.appendChild(card);
+      });
+    }
+
+    function renderMyGames() {
+      const container = document.getElementById('myGamesContainer');
+      const signedIn = Boolean(loadUser()?.login);
+      const drafts = signedIn ? loadDrafts() : [];
+      container.innerHTML = '';
+
+      if (drafts.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = `
+          <h3 class="step-title">Пока нет черновиков</h3>
+          <p class="step-text">${signedIn ? 'Создай первую игру, и она появится здесь.' : 'Зарегистрируйся, чтобы создавать игры и сохранять черновики.'}</p>
+          <button type="button" class="btn btn--accent">${signedIn ? 'Создать игру' : 'Зарегистрироваться'} <span class="btn-arrow">→</span></button>
+        `;
+        container.appendChild(empty);
+        empty.querySelector('button').addEventListener('click', () => openWorkspace('cabinet', signedIn ? 'create' : 'my-games'));
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'drafts-grid';
+
+      drafts.forEach((draft) => {
+        const card = document.createElement('article');
+        card.className = 'draft-card';
+        card.innerHTML = `
+          <div class="art-placeholder draft-slot">
+            <div class="art-placeholder-title">Сгенерированная обложка</div>
+            <div class="art-placeholder-sub">Слот для арта игры</div>
+          </div>
+          <span class="draft-tag">Демо-предпросмотр</span>
+          <h3 class="draft-title"></h3>
+          <p class="draft-date">Черновик • ${formatDate(draft.updatedAt)}</p>
+          <div class="draft-actions">
+            <button type="button" class="btn btn--dark btn--sm" data-open>Открыть</button>
+            <button type="button" class="btn btn--outline btn--sm" data-edit>Изменить</button>
+            <button type="button" class="btn btn--outline btn--sm" data-share-feed>В ленту</button>
+            <button type="button" class="btn btn--outline btn--sm" data-claim-draft hidden>Это моя игра</button>
+            <button type="button" class="btn-del" data-del aria-label="Удалить черновик">✕</button>
+          </div>
+        `;
+        card.querySelector('.draft-title').textContent = draft.idea;
+        if (draft.gameSpec) {
+          showGameCover(card.querySelector('.draft-slot'), draft.gameSpec, draft.id);
+          const kind = gameKind(draft.gameSpec);
+          const diff = BADGE_DIFFICULTIES[draft.gameSpec.difficulty] || 'Обычная';
+          card.querySelector('.draft-tag').textContent = `${kind} · ${diff}`;
+        }
+        if (draft.remixOf) {
+          const originAuthor = draft.remixOf.nickname || messengerUI?.displayName(draft.remixOf.author) || draft.remixOf.author;
+          card.querySelector('.draft-date').textContent = `По мотивам «${draft.remixOf.title}» (${originAuthor}) • ${formatDate(draft.updatedAt)}`;
+        }
+        card.querySelector('[data-open]').addEventListener('click', () => openGameModal(buildPreviewGame(draft)));
+        card.querySelector('[data-edit]').addEventListener('click', () => openDraftEditor(draft.id));
+        const shareBtn = card.querySelector('[data-share-feed]');
+        shareBtn.hidden = !draft.gameSpec;
+        shareBtn.addEventListener('click', () => messengerUI?.shareDraft(draft.id));
+        const claimBtn = card.querySelector('[data-claim-draft]');
+        claimBtn.hidden = Boolean(draft.owner) || !draft.gameSpec;
+        claimBtn.addEventListener('click', () => claimDraftOwnership(draft.id).catch(e=>alert(e.message)));
+        card.querySelector('[data-del]').addEventListener('click', () => confirmDraftRemoval(draft));
+        grid.appendChild(card);
+      });
+
+      container.appendChild(grid);
+    }
+
+    // Форма студии на лендинге (с плавной полосой генерации в стиле Replit)
+    const ideaInput = document.getElementById('ideaInput');
+    const studioFeedback = document.getElementById('studioFeedback');
+
+    document.querySelectorAll('.prompt-chip:not([data-example])').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        ideaInput.value = chip.dataset.prompt || chip.textContent.trim();
+        studioFeedback.textContent = '';
+        ideaInput.focus();
+      });
+    });
+
+    document.getElementById('studioForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const idea = ideaInput.value.trim();
+      if (!idea) {
+        studioFeedback.textContent = 'Сначала напиши идею игры или нажми на подсказку ниже.';
+        studioFeedback.className = 'studio-feedback';
+        ideaInput.focus();
+        return;
+      }
+
+      studioFeedback.textContent = '';
+      openWorkspace('cabinet', 'create', idea);
+    });
+
+
+    /* ========================================================================
+       5. ЭКРАН «ПОДПИСКИ» И ЭКРАН «ВХОД / РЕГИСТРАЦИЯ» (ЛОГИН + ПАРОЛЬ)
+       ======================================================================== */
+    document.querySelectorAll('.plan-card').forEach((card) => {
+      const selectPlan = () => {
+        document.querySelectorAll('.plan-card').forEach((c) => {
+          const on = c === card;
+          c.classList.toggle('is-selected', on);
+          c.setAttribute('aria-checked', String(on));
+        });
+      };
+      card.addEventListener('click', selectPlan);
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPlan(); } });
+    });
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.querySelectorAll('[data-auth-mode]').forEach((b) => {
+        const selected = b.dataset.authMode === mode;
+        b.classList.toggle('is-active', selected);
+        b.setAttribute('aria-selected', String(selected));
+      });
+      document.getElementById('authPassword').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+      document.getElementById('authFeedback').textContent = '';
+      document.getElementById('authHeading').textContent = mode === 'register' ? 'Регистрация' : 'Вход в Игролаб';
+      document.getElementById('authSub').textContent = mode === 'register'
+        ? 'Придумай никнейм и пароль от 8 символов, чтобы сохранять игры в кабинете.'
+        : 'Введи логин и пароль, чтобы открыть свои игры и кабинет.';
+      document.getElementById('authSubmitBtn').innerHTML = mode === 'register'
+        ? 'Создать аккаунт <span class="btn-arrow">→</span>'
+        : 'Войти в Игролаб <span class="btn-arrow">→</span>';
+    }
+
+    document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
+    });
+
+    document.getElementById('pricingToRegisterBtn').addEventListener('click', () => {
+      openRegistration();
+    });
+
+    const authPassword = document.getElementById('authPassword');
+    const togglePassBtn = document.getElementById('togglePassBtn');
+    togglePassBtn.addEventListener('click', () => {
+      const show = authPassword.type === 'password';
+      authPassword.type = show ? 'text' : 'password';
+      togglePassBtn.textContent = show ? 'Скрыть' : 'Показать';
+    });
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const login = document.getElementById('authLogin').value.trim().normalize('NFC').replace(/ +/gu, ' ');
+      const password = authPassword.value;
+      const fb = document.getElementById('authFeedback');
+      const submit = document.getElementById('authSubmitBtn');
+      if (submit.disabled) return;
+
+      if (!/^[\p{L}\p{N}_ -]{2,28}$/u.test(login) || /\d{7,}/u.test(login)) {
+        fb.textContent = 'Придумай никнейм из 2–28 букв, цифр или знаков _ и -. Например, ЛеснойЛис.';
+        return;
+      }
+      if ([...password].length < 8) {
+        fb.textContent = 'Пароль должен быть не короче 8 символов.';
+        return;
+      }
+      fb.textContent = authMode === 'register' ? 'Создаём аккаунт…' : 'Проверяем пароль…';
+      submit.disabled = true;
+      try {
+        await enterAccount(await gameApi('session', { action: authMode, login, password }));
+      } catch (failure) {
+        fb.textContent = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+        return;
+      } finally {
+        submit.disabled = false;
+      }
+      fb.textContent = '';
+      authPassword.value = '';
+      syncUserHeader();
+      renderMyGames();
+      const remixTarget = pendingRemixId;
+      pendingRemixId = null;
+      const destination = pendingWorkspace;
+      pendingWorkspace = null;
+      if (remixTarget) {
+        openWorkspace('cabinet', 'my-games');
+        void remixPublication(remixTarget);
+      } else if (destination) openWorkspace(destination.screen, destination.tab, destination.idea);
+      else openWorkspace('cabinet');
+    });
+
+    /* ========================================================================
+       6. ЭКРАН «ИГРЫ»
+       ======================================================================== */
+    function switchCabinetTab(tabId) {
+      voiceInput.cancel();
+      document.querySelectorAll('.cab-nav-btn').forEach((b) => {
+        const selected = b.dataset.cabTab === tabId;
+        b.classList.toggle('is-active', selected);
+        if (selected) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+      document.querySelectorAll('.cab-panel').forEach((p) => {
+        p.classList.toggle('is-active', p.id === 'cab-panel-' + tabId);
+      });
+      if (tabId === 'edit') populateEditSelect();
+      if (tabId === 'create') studioControls?.refreshLegacyBanner();
+    }
+
+    document.querySelectorAll('.cab-nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openWorkspace('cabinet', btn.dataset.cabTab));
+    });
+
+    function renderCabinetGames() {
+      const grid = document.getElementById('cabinetGamesGrid');
+      const progress=document.getElementById('authorProgress');
+      const kinds=new Set(shelf.drafts.map(d=>d.gameSpec.program?.code.match(/^let route_([a-z_]+)/)?.[1]||d.gameSpec.template||'quest'));
+      const badges=[shelf.drafts.length&&'Первая игра',shelf.drafts.some(d=>d.version>1)&&'Редактор',shelf.drafts.some(d=>d.remixOf)&&'Ремикс',shelf.drafts.some(d=>d.art)&&'Художник',kinds.size>=3&&'Экспериментатор'].filter(Boolean);
+      progress.textContent=badges.length?'Студия · Уровень '+badges.length+' из 5 — '+badges.join(' · '):'';
+      progress.hidden=!badges.length;
+      const drafts = loadDrafts();
+      grid.innerHTML = '';
+
+      if (drafts.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = `
+          <h2 class="step-title">Пока нет черновиков</h2>
+          <p class="step-text">Создай первую игру, и она появится здесь.</p>
+          <button type="button" class="btn btn--accent" data-start-game>Создать игру <span class="btn-arrow">→</span></button>
+        `;
+        grid.appendChild(empty);
+        bindStudioScroll(empty);
+        return;
+      }
+
+      drafts.forEach((item) => {
+        const card = document.createElement('article');
+        card.className = 'draft-card';
+        card.innerHTML = `
+          <div class="art-placeholder draft-slot">
+            <div class="art-placeholder-title">Иллюстрация квеста</div>
+            <div class="art-placeholder-sub">Генерируется по промпту</div>
+          </div>
+          <h3 class="draft-title"></h3>
+          <button type="button" class="cab-delete" data-cab-delete aria-label="Удалить игру" title="Удалить игру">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14M10 10v6m4-6v6"/></svg>
+          </button>
+          <div class="draft-actions">
+            <button type="button" class="btn btn--outline btn--sm" data-cab-edit>Редактировать</button>
+            <button type="button" class="btn btn--outline btn--sm" data-cab-share>В ленту</button>
+            <button type="button" class="btn btn--outline btn--sm" data-cab-claim hidden>Это моя игра</button>
+            <button type="button" class="btn btn--dark btn--sm" data-cab-play>Играть</button>
+          </div>
+        `;
+        card.querySelector('.draft-title').textContent = item.idea;
+        if (item.gameSpec) showGameCover(card.querySelector('.draft-slot'), item.gameSpec, item.id);
+        card.querySelector('[data-cab-play]').addEventListener('click', () => {
+          openGameModal(buildPreviewGame(item));
+        });
+        card.querySelector('[data-cab-edit]').addEventListener('click', () => openDraftEditor(item.id));
+        card.querySelector('[data-cab-delete]').onclick=()=>confirmDraftRemoval(item);
+        const cabShareBtn = card.querySelector('[data-cab-share]');
+        cabShareBtn.hidden = !item.gameSpec;
+        cabShareBtn.addEventListener('click', () => messengerUI?.shareDraft(item.id));
+        const cabClaimBtn = card.querySelector('[data-cab-claim]');
+        cabClaimBtn.hidden = Boolean(item.owner) || !item.gameSpec;
+        cabClaimBtn.addEventListener('click', () => claimDraftOwnership(item.id).catch(e=>alert(e.message)));
+        grid.appendChild(card);
+      });
+
+      // Тёплая песочная карточка «Новый квест / Создать игру» как на макете №4
+      const newCard = document.createElement('div');
+      newCard.className = 'new-quest-card';
+      newCard.innerHTML = `
+        <h3 class="step-title">Новый квест</h3>
+        <p class="step-text">Придумай новую историю — сцена и обложка соберутся по твоему описанию.</p>
+        <button type="button" class="btn btn--dark" id="cabNewQuestBtn">Создать игру <span class="btn-arrow">→</span></button>
+      `;
+      newCard.querySelector('#cabNewQuestBtn').addEventListener('click', () => {
+        openWorkspace('cabinet', 'create');
+        setTimeout(() => document.getElementById('cabIdeaInput').focus(), 80);
+      });
+      grid.appendChild(newCard);
+    }
+
+    // Создание игры внутри кабинета
+    document.getElementById('cabCreateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('cabIdeaInput');
+      const fb = document.getElementById('cabCreateFeedback');
+      const bar = document.getElementById('cabGenBar');
+      const idea = inp.value.trim();
+      if (!idea) {
+        fb.textContent = 'Напиши идею игры, чтобы запустить предпросмотр.';
+        fb.className = 'studio-feedback';
+        return;
+      }
+      const saved = await generateAndPlay(idea, fb, bar, e.currentTarget.querySelector('[type=submit]'));
+      if (saved && inp.value.trim() === idea) inp.value = '';
+    });
+
+    async function generateAndPlay(idea, feedback, progress, button) {
+      if (button.disabled || studioBusy) return false;
+      studioControls?.lockButtons(true);
+      feedback.className = 'studio-feedback';
+      feedback.textContent = '';
+      progress.classList.add('is-running');
+      const waiting = setTimeout(() => {
+        feedback.textContent = 'Игра ещё создаётся. Оставь вкладку открытой. Нажимать ещё раз не нужно.';
+      }, 15000);
+      try {
+        const choices = studioControls ? studioControls.getChoices() : { difficulty: 'normal' };
+        feedback.textContent = 'Придумываем правила и проверяем, можно ли победить…';
+        const result = await gameApi('game-specs', { prompt: idea, ...choices });
+        const draft = await upsertDraft(idea, result, null, {art:pixelArt.value()});
+        pixelArt.clear();
+        feedback.textContent = 'Игра сохранена в «Моих играх».';
+        feedback.className = 'studio-feedback studio-feedback--ok';
+        openGameModal(buildPreviewGame(draft));
+        return true;
+      } catch (failure) {
+        feedback.textContent = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+        return false;
+      } finally {
+        clearTimeout(waiting);
+        progress.classList.remove('is-running');
+        studioControls?.lockButtons(false);
+      }
+    }
+
+    // Редактирование игры в кабинете
+    const editSelect = document.getElementById('editGameSelect');
+    const editTextarea = document.getElementById('editGameIdea');
+    const editFb = document.getElementById('editGameFeedback');
+    const editOriginalIdea = document.getElementById('editOriginalIdea');
+
+    function openDraftEditor(draftId) {
+      openWorkspace('cabinet', 'edit');
+      editSelect.value = draftId;
+      editSelect.dispatchEvent(new Event('change'));
+    }
+
+    function updateHistory(draft) {
+      const undo = document.getElementById('undoDraft');
+      const redo = document.getElementById('redoDraft');
+      undo.disabled = !draft?.past?.length;
+      redo.disabled = !draft?.future?.length;
+      document.getElementById('draftHistory').hidden = undo.disabled && redo.disabled;
+    }
+
+    async function restoreVersion(undo) {
+      const draft = loadDrafts().find(d=>d.id===editSelect.value);
+      const old = (undo ? draft?.past : draft?.future)?.at(-1);
+      if (!old) return;
+      const updated = await upsertDraft(draft.idea,{game:old.gameSpec,source:old.source},draft.id,{undo,redo:!undo});
+      editSelect.value = updated.id;
+      editSelect.dispatchEvent(new Event('change'));
+      editFb.textContent = 'Сохранена версия ' + updated.version + '.';
+      openGameModal(buildPreviewGame(updated));
+    }
+    document.getElementById('undoDraft').onclick = () => restoreVersion(true).catch(e=>editFb.textContent=e.message);
+    document.getElementById('redoDraft').onclick = () => restoreVersion(false).catch(e=>editFb.textContent=e.message);
+
+    function populateEditSelect() {
+      const drafts = loadDrafts();
+      updateHistory(drafts[0]);
+      editSelect.innerHTML = '';
+      if (drafts.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Сначала создай хотя бы одну игру';
+        editSelect.appendChild(opt);
+        editTextarea.value = '';
+        editOriginalIdea.textContent = '';
+        return;
+      }
+      drafts.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.gameSpec?.title || d.idea.slice(0, 60);
+        editSelect.appendChild(opt);
+      });
+      editTextarea.value = '';
+      editOriginalIdea.textContent = 'Исходная идея: ' + drafts[0].idea;
+    }
+
+    editSelect.addEventListener('change', () => {
+      voiceInput.cancel();
+      const found = loadDrafts().find((d) => d.id === editSelect.value);
+      editTextarea.value = '';
+      updateHistory(found);
+      editOriginalIdea.textContent = found ? 'Исходная идея: ' + found.idea : '';
+      editFb.textContent = '';
+    });
+
+    document.getElementById('saveEditGameBtn').addEventListener('click', async event => {
+      voiceInput.cancel();
+      const draft = loadDrafts().find(item => item.id === editSelect.value);
+      const nextText = editTextarea.value.trim();
+      if (!draft || !nextText) {
+        editFb.textContent = 'Выбери черновик и напиши, что изменить.';
+        editFb.className = 'studio-feedback';
+        return;
+      }
+      const button = event.currentTarget;
+      button.disabled = true;
+      editFb.className = 'studio-feedback';
+      editFb.textContent = 'Применяем твою правку…';
+      try {
+        const prompt = draft.gameSpec ? nextText : `${draft.idea.slice(0, 100)}. Правка: ${nextText.slice(0, 185)}`;
+        const result = await gameApi('game-specs', { prompt, current: draft.gameSpec, worldId:draft.id });
+        const updated = await upsertDraft(draft.idea, result, draft.id);
+        editSelect.value = updated.id;
+        editSelect.dispatchEvent(new Event('change'));
+        editFb.textContent = `Сохранена версия ${updated.version}.`;
+        editFb.className = 'studio-feedback studio-feedback--ok';
+        openGameModal(buildPreviewGame(updated));
+      } catch (failure) {
+        editFb.textContent = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById('previewEditedGameBtn').addEventListener('click', () => {
+      const found = loadDrafts().find((d) => d.id === editSelect.value);
+      if (found) openGameModal(buildPreviewGame(found));
+    });
+
+    setupInspiration({ gameApi, openWorkspace });
+
+    /* ========================================================================
+       7. МОДАЛЬНОЕ ОКНО ИНТЕРАКТИВНЫХ ИГР
+       ======================================================================== */
+    const modalEl = document.getElementById('gameModal');
+    const modalBadge = document.getElementById('modalBadge');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalSceneHint = document.getElementById('modalSceneHint');
+    const modalStepTag = document.getElementById('modalStepTag');
+    const modalStoryText = document.getElementById('modalStoryText');
+    const modalChoices = document.getElementById('modalChoices');
+    const modalEndingNote = document.getElementById('modalEndingNote');
+    const modalActions = document.getElementById('modalActions');
+    const modalCloseBtn = document.getElementById('modalCloseBtn');
+    const questPlayer = document.getElementById('questPlayer');
+    const questStatus = document.getElementById('questStatus');
+    const questGoal = document.getElementById('questGoal');
+    const questRemixBar = document.getElementById('questRemixBar');
+    const questRemixCaption = document.getElementById('questRemixCaption');
+    const questOpenOriginBtn = document.getElementById('questOpenOriginBtn');
+    const questOriginFeedback = document.getElementById('questOriginFeedback');
+    const remixQuest = document.getElementById('remixQuest');
+    const reviseQuest = document.getElementById('reviseQuest');
+    const shareQuestFeed = document.getElementById('shareQuestFeed');
+    const publishQuest = document.getElementById('publishQuest');
+    const publishFeedback = document.getElementById('publishFeedback');
+    const questEditor = document.getElementById('questEditor');
+    const questObject = document.getElementById('questObject');
+    const questObjectForm = document.getElementById('questObjectForm');
+    const questObjectPrompt = document.getElementById('questObjectPrompt');
+    const questObjectVoice = document.getElementById('questObjectVoice');
+    const questObjectFeedback = document.getElementById('questObjectFeedback');
+    const applyQuestObject = document.getElementById('applyQuestObject');
+
+    let activeGame = null;
+    let questSession;
+    let questScene;
+    let returnFocus;
+
+    document.getElementById('quickEdits').onclick=e=>{
+      if(!e.target.dataset.edit||applyQuestObject.disabled)return;
+      questObjectPrompt.value=e.target.dataset.edit;
+      questObjectForm.requestSubmit();
+    };
+    function showObjectEditor(id) {
+      if (id === questObjectForm.dataset.objectId) return;
+      voiceInput.cancel();
+      const pickedInScene = id && questObject.value !== id;
+      questObject.value = id;
+      questObjectForm.dataset.objectId = id;
+      questObjectForm.hidden = !id;
+      questObjectPrompt.value = '';
+      questObjectVoice.textContent = '';
+      questObjectFeedback.textContent = '';
+      if (pickedInScene) questObjectForm.querySelector('[data-voice-for]').focus();
+    }
+
+    function openGameModal(game) {
+      questSession?.abort();
+      returnFocus = document.activeElement;
+      activeGame = game;
+      sector = 1;
+      resetZones();
+      modalBadge.textContent = game.badge || 'Демо-игра';
+      modalTitle.textContent = game.title;
+      modalEl.hidden = false;
+      document.body.style.overflow = 'hidden';
+      modalEl.classList.toggle('is-3d', Boolean(game.gameSpec));
+      document.getElementById('storyPlayer').hidden = Boolean(game.gameSpec);
+      questPlayer.hidden = !game.gameSpec;
+      if (game.gameSpec) {
+        remixQuest.hidden = Boolean(game.draftId) || !game.publicationId;
+        remixQuest.disabled = false;
+        reviseQuest.hidden = !game.draftId;
+        shareQuestFeed.hidden = !game.draftId;
+        publishQuest.hidden = !game.draftId;
+        publishQuest.disabled = false;
+        publishFeedback.textContent = '';
+        questOriginFeedback.textContent = '';
+        if (game.remixOf) {
+          const originAuthor = game.remixOf.nickname || messengerUI?.displayName(game.remixOf.author) || game.remixOf.author;
+          questRemixCaption.textContent = `По мотивам игры «${game.remixOf.title}» · Автор: ${originAuthor}`;
+          questRemixBar.hidden = false;
+        } else {
+          questRemixBar.hidden = true;
+        }
+        startQuest();
+      } else {
+        questRemixBar.hidden = true;
+        renderGameNode(game.startNode);
+      }
+      modalCloseBtn.focus();
+    }
+
+    function closeGameModal() {
+      if (location.hash === '#dawn') history.replaceState(null, '', location.pathname + location.search);
+      if (document.fullscreenElement === modalEl) document.exitFullscreen().catch(() => {});
+      voiceInput.cancel();
+      questSession?.abort();
+      modalEl.hidden = true;
+      document.body.style.overflow = '';
+      activeGame = null;
+      offerTravel(null);
+      resetZones();
+      returnFocus?.focus({ preventScroll: true });
+    }
+
+    const nextSector = document.getElementById('nextSector');
+    let sector = 1;
+    const travelZone = document.getElementById('travelZone');
+    const visited = new Map();
+    let zoneX, zoneZ, entrance;
+    function resetZones() {
+      zoneX = zoneZ = 0;
+      entrance = null;
+      visited.clear();
+    }
+    function offerTravel(edge, found) {
+      travelZone.hidden = !edge;
+      travelZone.onclick = edge ? () => {
+        visited.set(zoneX + ',' + zoneZ, [...found]);
+        zoneX += edge.x;
+        zoneZ += edge.z;
+        entrance = edge;
+        startQuest();
+      } : null;
+    }
+    nextSector.addEventListener('click', () => {
+      if (questStatus.dataset.won !== 'true') return;
+      sector++;
+      resetZones();
+      startQuest();
+    });
+
+    function sectorGame(game) {
+      if (sector === 1 && !zoneX && !zoneZ) return game;
+      const seed = ((game.world?.seed || 0) + Math.imul(sector - 1, 2654435761) + Math.imul(zoneX, 73856093) + Math.imul(zoneZ, 19349663)) >>> 0;
+      const world = { ...game.world, seed };
+      world.time = ['day', 'dusk', 'night'][sector % 3];
+      const next = { ...game, world, sector };
+      if (game.template === 'race' || game.template === 'islands') {
+        next.count = Math.min(12, game.count + sector - 1);
+      } else if(game.template==='explore' && !game.escort && game.mode!=='patrol'){
+        next.count=Math.min(8, game.count+sector-1);
+      }
+      return next;
+    }
+
+    let connectedWorld;
+    async function startQuest(restart = false) {
+      connectedWorld=null;
+      questSession?.abort();
+      const session = new AbortController();
+      questSession = session;
+      questScene = null;
+      document.getElementById('questViewFeedback').hidden = true;
+      document.getElementById('questViewControls').hidden = true;
+      programEdit.hidden = true;
+      programEdit.reset();
+      programSubmit.disabled = false;
+      programNotice.textContent = '';
+      document.getElementById('programVoice').textContent = '';
+      questEditor.hidden = true;
+      showObjectEditor('');
+      questObjectFeedback.textContent = '';
+      document.getElementById('questCanvas').classList.remove('is-editable');
+      questStatus.textContent = 'Загружаем 3D-мир…';
+      questStatus.dataset.won = 'false';
+      questGoal.textContent = activeGame.gameSpec.story;
+      if (location.protocol === 'file:') {
+        questStatus.textContent = 'Для 3D-игр запусти node server.mjs и открой http://127.0.0.1:4173.';
+        return;
+      }
+      offerTravel(null);
+      let game = sectorGame(activeGame.gameSpec);
+      const roaming = !game.adventure && !game.escort && game.template === 'explore' && game.mode !== 'patrol';
+      const draftId = activeGame.draftId;
+      nextSector.style.display = game.adventure || game.program ? 'none' : '';
+      modalTitle.textContent = activeGame.title + (sector > 1 ? ' · Этап ' + sector : '');
+      if (zoneX || zoneZ) modalTitle.textContent += ' · Зона ' + zoneX + ', ' + zoneZ;
+      try {
+        const { playGame } = await import('./play3d.mjs');
+        const { worldUI } = await import('./world-ui.mjs');
+        if(session.signal.aborted)return;
+        if(game.program&&!game.season&&draftId){
+          const {prepareSeason}=await import('./season.mjs');
+          if(session.signal.aborted)return;
+          game=prepareSeason(game);
+          activeGame={...activeGame,gameSpec:game,title:game.title};
+          modalTitle.textContent=game.title;
+        }
+        const world=await worldUI({game:activeGame,login:loadUser()?.login,signal:session.signal,
+          restart:restart===true,reopen:()=>startQuest(),generate:async(prompt,stream)=>{
+            const draft=loadDrafts().find(d=>d.id===draftId);
+            if(!draft||draft.version!==activeGame.version)throw new Error('Открой последнюю версию.');
+            const result=await gameApi('game-specs',{prompt,worldId:draftId,difficulty:stream.state.difficulty});
+            if(session.signal.aborted)return;
+            if(!result.game.program)throw new Error('Для этой главы попробуй задание из автономной студии, например «Курьер».');
+            if(!await stream.write('chapter',{draft:draftId,gameSpec:result.game,draftVersion:draft.version,
+              chapterCard:{rev:shelf.rev,idea:prompt,source:result.source}}))throw new Error('Не удалось сохранить главу. Проверь версию на другом устройстве.');
+            if(session.signal.aborted)return;
+            confirmSaved(result);
+            const updated=await gameApi('drafts');
+            if(session.signal.aborted||loadUser()?.login!==draft.owner)return;
+            shelf=updated;
+            const saved=shelf.drafts.find(d=>d.id===draftId);
+            if(!saved)throw new Error('Игру удалили на другом устройстве.');
+            activeGame=buildPreviewGame(saved);
+            renderMyGames();renderCabinetGames();populateEditSelect();
+            modalBadge.textContent=activeGame.badge;
+            await startQuest();
+          }});
+        if(session.signal.aborted)return;
+        if(world?.state.resume?.sector===2&&game.template==='race'&&sector===1&&!restart){
+          sector=2;
+          game=sectorGame(activeGame.gameSpec);
+          modalTitle.textContent=activeGame.title+' · Этап 2';
+        }
+        if(!game.adventure&&!game.program){
+          const stages=game.template==='race'?2:game.template==='survival'?3:5;
+          const part=Math.min(sector,stages);
+          modalBadge.textContent=(activeGame.badge||'Демо-игра')+' · Этап '+part+' из '+stages;
+          nextSector.textContent=part===stages?'Все этапы пройдены! Ещё →':game.template==='race'?'Гонка · 2 круга →':'Дальше · Этап '+(part+1)+' →';
+        }
+        connectedWorld=world;
+        const scene = await playGame({
+          world:sector===1||game.template==='race'?world:null,
+          travel: roaming ? { entrance, found: visited.get(zoneX + ',' + zoneZ), offerTravel } : null,
+          onPreview: draftId && sector === 1 && !zoneX && !zoneZ ? canvas => capturePreview(draftId, canvas) : null,
+          saveId: game.adventure ? JSON.stringify(['valley', loadUser()?.login, draftId || activeGame.publicationId || activeGame.id, game.world.seed, game.adventure, game.objectEdits]) : null,
+          art:activeGame.art, restart: restart === true, cue: gameMusic.cue, game, signal: session.signal, status: questStatus, goal: questGoal,
+          canvas: document.getElementById('questCanvas'),
+          controls: document.getElementById('questControls'),
+          viewPicker: document.getElementById('questView'),
+          mouseLock: document.getElementById('questMouseLock'),
+          onSelect: activeGame?.draftId ? showObjectEditor : undefined,
+        });
+        if (session.signal.aborted) return;
+        gameMusic.start(game, session.signal);
+        document.getElementById('questViewControls').hidden = false;
+        if (!scene.objects.length) return;
+        questScene = scene;
+        questObject.replaceChildren(new Option('Выбрать объект', ''));
+        for (const { id, label } of scene.objects) {
+          questObject.add(new Option(`${label} · №${Number(id.split('-')[1]) + 1}`, id));
+        }
+        questEditor.hidden = false;
+        document.getElementById('questCanvas').classList.add('is-editable');
+      } catch {
+        if (!session.signal.aborted) {
+          questStatus.textContent = '3D не запустилось. Проверь поддержку WebGL и попробуй сыграть заново.';
+        }
+      }
+    }
+
+    questObject.addEventListener('change', () => {
+      questScene?.selectObject(questObject.value);
+      if (!questObject.value) showObjectEditor('');
+    });
+    document.getElementById('cancelQuestObject').addEventListener('click', () => {
+      questScene?.selectObject('');
+      showObjectEditor('');
+      questObject.focus();
+    });
+    questObjectForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const current = activeGame;
+      const session = questSession;
+      const objectId = questObject.value;
+      const prompt = questObjectPrompt.value.trim();
+      if (!current?.draftId || !objectId || applyQuestObject.disabled) return;
+      if (!prompt) {
+        questObjectFeedback.textContent = 'Скажи или напиши, что изменить.';
+        return;
+      }
+      applyQuestObject.disabled = true;
+      questObjectFeedback.textContent = 'Меняем объект…';
+      try {
+        const result = await gameApi('game-object-edits', { game: current.gameSpec, objectId, prompt });
+        if (session.signal.aborted || questObject.value !== objectId || questObjectPrompt.value.trim() !== prompt) return;
+        const draft = loadDrafts().find(item => item.id === current.draftId);
+        if (!draft || draft.version !== current.version) throw new Error('Черновик изменился. Открой последнюю версию в «Моих играх».');
+        const updated = await upsertDraft(draft.idea, { game: result.game, source: draft.source }, draft.id);
+        activeGame = buildPreviewGame(updated);
+        modalBadge.textContent = activeGame.badge;
+        publishFeedback.textContent = '';
+        const reload = startQuest();
+        const nextSession = questSession;
+        await reload;
+        if (!nextSession.signal.aborted && !questEditor.hidden) {
+          questObjectFeedback.textContent = `${result.summary}. Версия ${updated.version} сохранена.`;
+          questObject.focus({ preventScroll: true });
+        }
+      } catch (failure) {
+        if (!session.signal.aborted && questObject.value === objectId) {
+          questObjectFeedback.textContent = failure instanceof TypeError ?
+            'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+        }
+      } finally {
+        applyQuestObject.disabled = false;
+      }
+    });
+
+    async function remixPublication(publicationId, feedbackEl = publishFeedback) {
+      if (!publicationId) return;
+      if (!loadUser()?.login) {
+        closeGameModal();
+        pendingRemixId = publicationId;
+        openRegistration();
+        return;
+      }
+      if (remixQuest) remixQuest.disabled = true;
+      if (feedbackEl) feedbackEl.textContent = 'Создаём твою копию игры…';
+      try {
+        const source = await gameApi('games/' + encodeURIComponent(publicationId));
+        const draft = await upsertDraft(
+          source.game.story,
+          { game: source.game, source: 'remix' },
+          undefined,
+          {
+            remixOf: {
+              id: source.id,
+              title: source.game.title,
+              author: source.author,
+              ...(source.nickname ? { nickname: source.nickname } : {}),
+            },
+          },
+        );
+        if (feedbackEl) feedbackEl.textContent = '';
+        openGameModal(buildPreviewGame(draft));
+      } catch (failure) {
+        const msg = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+        if (feedbackEl) feedbackEl.textContent = msg;
+      } finally {
+        if (remixQuest) remixQuest.disabled = false;
+      }
+    }
+
+    async function openRemixOrigin(remixOf, feedbackEl = questOriginFeedback) {
+      if (!remixOf?.id) return;
+      if (feedbackEl) feedbackEl.textContent = 'Открываем исходную игру…';
+      try {
+        const origin = await gameApi('games/' + encodeURIComponent(remixOf.id));
+        const author = origin.nickname || messengerUI?.displayName(origin.author) || origin.author;
+        const kind = gameKind(origin.game);
+        if (feedbackEl) feedbackEl.textContent = '';
+        openGameModal({
+          title: origin.game.title,
+          badge: `${kind} · ${author}`,
+          gameSpec: origin.game,
+          publicationId: origin.id,
+          remixOf: origin.remixOf || null,
+        });
+      } catch (failure) {
+        const msg = failure instanceof TypeError
+          ? 'Сервер недоступен. Попробуй ещё раз.'
+          : 'Исходная игра сейчас недоступна или была удалена автором.';
+        if (feedbackEl) feedbackEl.textContent = msg;
+      }
+    }
+
+    document.getElementById('restartQuest').addEventListener('click', () => startQuest(true));
+    remixQuest.addEventListener('click', () => {
+      if (activeGame?.publicationId) void remixPublication(activeGame.publicationId, publishFeedback);
+    });
+    questOpenOriginBtn.addEventListener('click', () => {
+      if (activeGame?.remixOf) void openRemixOrigin(activeGame.remixOf, questOriginFeedback);
+    });
+    const programEdit = document.getElementById('programEdit');
+    const programChange = document.getElementById('programChange');
+    const programNotice = document.getElementById('programFeedback');
+    const programSubmit = programEdit.querySelector('[type=submit]');
+    document.getElementById('programCancel').addEventListener('click', () => {
+      voiceInput.cancel();
+      programEdit.hidden = true;
+      reviseQuest.focus();
+    });
+    programEdit.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const session=questSession, current=activeGame, prompt=programChange.value.trim();
+      if (!current?.draftId || !current.gameSpec?.program || !prompt || programSubmit.disabled) return;
+      programNotice.textContent='Проверяем новые правила…';
+      programSubmit.disabled=true;
+      try {
+        if(connectedWorld&&!await connectedWorld.sync())throw new Error('Сначала восстанови связь с миром.');
+        const result=await gameApi('game-specs',{prompt,current:current.gameSpec,...(connectedWorld?{worldId:current.draftId}:{})});
+        if(session.signal.aborted || programEdit.hidden || programChange.value.trim()!==prompt) return;
+        const draft=loadDrafts().find(d=>d.id===current.draftId);
+        if(!draft || current.version!==draft.version) throw new Error('Открой последнюю версию в «Моих играх».');
+        const updated=await upsertDraft(draft.idea,result,draft.id);
+        activeGame=buildPreviewGame(updated);
+        modalTitle.textContent=activeGame.title;
+        modalBadge.textContent=activeGame.badge;
+        publishFeedback.textContent='';
+        await startQuest();
+      } catch(error) {
+        if(!session.signal.aborted)programNotice.textContent=error instanceof TypeError?'Нет связи с сервером. Игра сохранена.':error.message;
+      } finally {
+        if(!session.signal.aborted)programSubmit.disabled=false;
+      }
+    });
+    reviseQuest.addEventListener('click', () => {
+      if(activeGame?.gameSpec?.program){
+        programEdit.hidden=false;
+        programChange.focus();
+        return;
+      }
+      const id = activeGame.draftId;
+      closeGameModal();
+      openDraftEditor(id);
+      editTextarea.focus();
+    });
+    shareQuestFeed.addEventListener('click', () => {
+      if (activeGame?.draftId) messengerUI?.shareDraft(activeGame.draftId);
+    });
+    publishQuest.addEventListener('click', async () => {
+      const game = activeGame;
+      const draft = game?.draftId ? loadAllDrafts().find(item => item.id === game.draftId) : null;
+      const remixOf = draft?.remixOf || game?.remixOf || null;
+      publishQuest.disabled = true;
+      publishFeedback.textContent = 'Публикуем игру…';
+      try {
+        await gameApi('games', {
+          game: game.gameSpec,
+          author: loadUser()?.login,
+          ...(remixOf ? { remixOf } : {}),
+        });
+        if (activeGame === game) publishFeedback.textContent = 'Готово! Теперь другие игроки увидят твою игру.';
+        renderPublishedGames();
+      } catch (failure) {
+        if (activeGame === game) publishFeedback.textContent = failure instanceof TypeError ?
+          'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+      } finally {
+        if (activeGame === game) publishQuest.disabled = false;
+      }
+    });
+
+    function renderGameNode(nodeKey) {
+      if (!activeGame) return;
+      const node = activeGame.nodes[nodeKey];
+      if (!node) return;
+
+      modalSceneHint.textContent = node.sceneHint || 'Иллюстрация сцены';
+      modalStepTag.textContent = node.tag || 'Сцена';
+      modalStoryText.textContent = node.text;
+      modalChoices.innerHTML = '';
+      modalActions.innerHTML = '';
+
+      if (node.choices && node.choices.length > 0) {
+        modalEndingNote.hidden = true;
+        node.choices.forEach((choice, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = i === 0 ? 'btn btn--accent' : 'btn btn--dark';
+          btn.textContent = choice.label;
+          btn.addEventListener('click', () => renderGameNode(choice.next));
+          modalChoices.appendChild(btn);
+        });
+      } else {
+        modalEndingNote.hidden = false;
+        modalEndingNote.textContent = node.ending || 'Финал достигнут!';
+
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'btn btn--accent';
+        replayBtn.textContent = 'Сыграть ещё раз';
+        replayBtn.addEventListener('click', () => renderGameNode(activeGame.startNode));
+        modalActions.appendChild(replayBtn);
+      }
+
+      if (activeGame.isDraftPreview) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn--outline';
+        editBtn.textContent = 'Изменить идею';
+        editBtn.addEventListener('click', () => {
+          const draftId = activeGame.id;
+          closeGameModal();
+          openDraftEditor(draftId);
+        });
+        modalActions.appendChild(editBtn);
+      } else if (!node.choices) {
+        const ownBtn = document.createElement('button');
+        ownBtn.type = 'button';
+        ownBtn.className = 'btn btn--outline';
+        ownBtn.textContent = 'Создать свою игру';
+        ownBtn.addEventListener('click', () => {
+          closeGameModal();
+          openWorkspace('cabinet', 'create');
+        });
+        modalActions.appendChild(ownBtn);
+      }
+    }
+
+    modalCloseBtn.addEventListener('click', closeGameModal);
+    modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeGameModal(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !modalEl.hidden && !document.pointerLockElement && !document.fullscreenElement) closeGameModal();
+    });
+
+    const fullscreenButton = document.getElementById('questFullscreen');
+    const viewFeedback = document.getElementById('questViewFeedback');
+    fullscreenButton.hidden = !document.fullscreenEnabled;
+    fullscreenButton.addEventListener('click', async () => {
+      viewFeedback.hidden = true;
+      try {
+        if (document.fullscreenElement === modalEl) await document.exitFullscreen();
+        else await modalEl.requestFullscreen();
+      } catch {
+        viewFeedback.textContent = 'Игра уже занимает всю вкладку.';
+        viewFeedback.hidden = false;
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenButton.textContent = document.fullscreenElement === modalEl ? 'Выйти из полноэкранного режима' : 'На весь экран';
+    });
+
+    /* ========================================================================
+       8. ИНИЦИАЛИЗАЦИЯ
+       ======================================================================== */
+    async function collectConfirmedUserHistory(login) {
+      if (!login) return [];
+      const history = [];
+      const seen = new Set();
+      const recent = loadAllDrafts().filter(draft => draft?.gameSpec && draft.owner === login)
+        .map(draft => ({ game: draft.gameSpec, date: draft.updatedAt }));
+      function pushEntry(game) {
+        if (!game) return;
+        const signature = JSON.stringify([game.title, game.theme, game.hero, game.mode || 'quest', game.mission, game.difficulty || 'normal']);
+        if (seen.has(signature)) return;
+        seen.add(signature);
+        history.push({
+          owner: login,
+          theme: game.theme,
+          hero: game.hero,
+          mode: game.mode || 'quest',
+          mission: game.mission,
+          difficulty: game.difficulty || 'normal',
+        });
+      }
+      if (location.protocol !== 'file:') {
+        const [published, feed] = await Promise.all([
+          gameApi('games').catch(() => []),
+          gameApi('messenger').catch(() => ({ posts: [] })),
+        ]);
+        for (const item of published) {
+          if (item?.author === login && item?.game) {
+            recent.push({ game: item.game, date: item.publishedAt });
+          }
+        }
+        for (const post of (feed?.posts || [])) {
+          if (post?.author === login && post?.game) {
+            recent.push({ game: post.game, date: post.createdAt });
+          }
+        }
+      }
+      for (const { game } of recent.sort((first, second) => (second.date || 0) - (first.date || 0))) {
+        pushEntry(game);
+        if (history.length >= 5) break;
+      }
+      return history;
+    }
+
+    studioControls = setupStudioControls({
+      gameApi,
+      loadUser,
+      getConfirmedHistory: collectConfirmedUserHistory,
+      getUnclaimedDraftsCount: () => loadAllDrafts().filter(d => d?.gameSpec && !d.owner).length,
+      claimLegacyDrafts: () => claimDraftOwnership(),
+      saveGeneratedGame: async (ideaLabel, result) => {
+        const draft = await upsertDraft(ideaLabel, result);
+        openGameModal(buildPreviewGame(draft));
+      },
+      setBusy: (flag) => { studioBusy = flag; },
+      isBusy: () => studioBusy || !modalEl.hidden,
+    });
+
+    messengerUI = setupMessengerUI({
+      loadUser,
+      signOut,
+      loadDrafts,
+      formatDate,
+      gameApi,
+      openGameModal,
+      closeGameModal,
+      openWorkspace,
+      goToScreen,
+      onRemix: (id, feedbackEl) => remixPublication(id, feedbackEl),
+      onOpenOrigin: (remixOf, feedbackEl) => openRemixOrigin(remixOf, feedbackEl),
+    });
+    async function openDawn() {
+      if (location.hash !== '#dawn') return;
+      try {
+        const { default: game } = await import('./dawn.mjs');
+        if (location.hash === '#dawn') openGameModal({ gameSpec: game, title: game.title, badge: 'Приключение · 3D' });
+      } catch {
+        window.alert('Не удалось загрузить приключение. Обнови страницу.');
+      }
+    }
+    window.addEventListener('hashchange', openDawn);
+    openDawn();
+    bindStudioScroll();
+    renderArcade();
+    refreshShowcase();
+    renderMyGames();
+    syncUserHeader();
+    setAuthMode('login');
+    initScrollReveal();
+    if (location.protocol !== 'file:') {
+      gameApi('session').then(async user => {
+        if (sessionUser || !user) return;
+        await enterAccount(user);
+        syncUserHeader();
+        renderMyGames();
+      }).catch(() => {
+        document.getElementById('authFeedback').textContent = 'Не удалось проверить вход. Попробуй войти снова.';
+      }).finally(renderPublishedGames);
+    }
+  </script>
+  <script src="./studio.js"></script>
+</body>
+</html>

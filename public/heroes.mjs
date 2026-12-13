@@ -1,0 +1,30 @@
+// Stable save IDs. Avatar badges and scenery are separate catalogues.
+export const heroNames = Object.freeze({
+  fox:'Лиса', cat:'Кот', crab:'Краб', robot:'Робот',
+  alpaca:'Альпака', bull:'Бык', cow:'Корова', deer:'Оленёнок', donkey:'Ослик',
+  horse:'Лошадь', husky:'Хаски', shibainu:'Сиба-ину', stag:'Олень', wolf:'Волк',
+  trex:'Тираннозавр', triceratops:'Трицератопс', velociraptor:'Велоцираптор',
+  stegosaurus:'Стегозавр', apatosaurus:'Апатозавр', parasaurolophus:'Паразауролоф',
+  frog:'Лягушка', rat:'Крыса', snake:'Змея', spider:'Паук',
+  dolphin:'Дельфин', mantaray:'Скат', whale:'Кит', anglerfish:'Удильщик',
+  armoredcatfish:'Панцирный сом', betta:'Рыбка-петушок', blobfish:'Рыба-капля',
+  bluetang:'Голубой хирург', butterflyfish:'Рыба-бабочка', cardinalfish:'Кардинал',
+  clownfish:'Рыба-клоун', coralgrouper:'Коралловый окунь', cowfish:'Рыба-корова',
+  flatfish:'Камбала', flowerhorn:'Флауэрхорн', goblinshark:'Акула-домовой',
+  goldfish:'Золотая рыбка', humphead:'Рыба-наполеон', koi:'Карп кои', lionfish:'Крылатка',
+  mandarinfish:'Мандаринка', moorishidol:'Мавританский идол', parrotfish:'Рыба-попугай',
+  piranha:'Пиранья', puffer:'Иглобрюх', redsnapper:'Красный луциан', royalgramma:'Королевская грамма',
+  shark:'Акула', sunfish:'Рыба-луна', swordfish:'Рыба-меч', tetra:'Тетра', tuna:'Тунец',
+  chef:'Повар', farmer:'Фермер', astronaut:'Космонавт', footballer:'Футболист',
+  builder:'Строитель', diver:'Водолаз', pilot:'Пилот', racer:'Гонщик', doctor:'Врач',
+  firefighter:'Пожарный', explorer:'Путешественник', pirate:'Пират', captain:'Капитан',
+  wizard:'Волшебник', witch:'Волшебница', knight:'Рыцарь', princess:'Принцесса',
+  king:'Король', ninja:'Ниндзя', artist:'Художник', skier:'Лыжник', courier:'Курьер',
+  bear:'Медведь', panda:'Панда', bunny:'Заяц', tiger:'Тигр', lion:'Лев', mouse:'Мышь',
+  koala:'Коала', monkey:'Обезьяна', pig:'Поросёнок', elephant:'Слон', raccoon:'Енот',
+  penguin:'Пингвин', owl:'Сова', duck:'Утёнок', chick:'Цыплёнок', dragon:'Дракон',
+  unicorn:'Единорог', turtle:'Черепаха', bee:'Пчела', alien:'Инопланетянин',
+  snowman:'Снеговик', mushroom:'Грибочек',
+});
+
+export const heroModels = Object.keys(heroNames).filter(id => !['fox','cat','crab','robot'].includes(id));
