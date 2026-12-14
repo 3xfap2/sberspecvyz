@@ -1225,3 +1225,28 @@ h1, h2, h3 { text-wrap: balance; }
 .task-list button{cursor:pointer;box-shadow:0 2px #d6d3fc;font-size:15px}
 .task-list button[aria-pressed=true]{background:#5335dc;color:white;border-color:#39299d;box-shadow:0 2px #39299d}
 .task-catalog [role=status]{padding:10px 0;font-size:14px}
+.art-types{display:flex;flex-wrap:wrap;gap:7px}
+.art-types button{border:1px solid #d6d3fc;background:white;min-height:44px;border-radius:12px;padding:8px 13px;font:inherit;color:#39299d;cursor:pointer}
+.art-types button[aria-pressed=true]{background:#5335dc;color:white}
+.art-types button.painted:after{content:" ✓"}
+.creative-dialog{width:min(94vw,740px);max-height:92dvh;background:#f7f8ff;color:#181e47;border:0;border-radius:22px;padding:18px;margin:auto;font:inherit}
+.creative-dialog::backdrop{background:#12143599}
+.creative-dialog .drawing{justify-content:center}
+.creative-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.creative-dialog p{margin:10px 0;line-height:1.35}
+#cabCreateForm.young #openBlocks,#editBlocks[hidden],#editArt[hidden]{display:none}
+.block-dialog header{display:flex;align-items:center;justify-content:space-between}
+.block-dialog header h2{margin:0;font-weight:900;font-size:clamp(21px,4vw,32px);line-height:1.1}
+#cabCreateForm #openBlocks{background:#eeedff;color:#39299d;border:1px solid #d6d3fc;min-height:48px;font-weight:900;border-radius:16px}
+.block-dialog .blocklyMenuItem{min-height:40px;line-height:32px}
+.block-dialog .block-board{height:clamp(204px,43dvh,410px);position:relative;overflow:hidden;border-radius:16px;border:1px solid #d6d3fc}
+.block-dialog .blocklyText{font:700 15px Nunito,system-ui}
+.block-dialog [data-run]{margin-left:auto}
+.block-dialog [role=status]{font-size:14px;color:#4732ce}
+.editing-blocks :is(#cloudEdit,#editPlan,label[for=editGameIdea],#editGameIdea,#quickEdits,#saveEditGameBtn,[data-voice-for=editGameIdea]){display:none!important}
+@media(max-height:500px){
+  .block-dialog{max-height:99dvh;padding:8px 12px}
+  .block-dialog header+p{display:none}
+  .block-dialog .block-board{height:48dvh;min-height:145px}
+  .block-dialog .creative-actions{margin-top:5px}
+}

@@ -2,6 +2,10 @@
 
 Получено 12 декабря 2026 года. Все модели поставляются локально в `public/assets/3d/`. Справка для игроков открывается через «Авторы 3D» в подвале сайта. Сервер принимает параметры игрового мира и проверяемые программы игровых правил. Пути к файлам выбирает клиентский каталог `public/models.mjs`.
 
+## Blockly
+
+Визуальный редактор использует [Blockly 13.5.1](https://www.npmjs.com/package/blockly/v/13.5.1). Ядро, перевод, ресурсы и [лицензия Apache 2.0](public/vendor/blockly/LICENSE) поставляются в `public/vendor/blockly/`. Модуль загружается при открытии редактора.
+
 ## Лиса
 
 [Fox из Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox). Файл `glTF-Binary/Fox.glb` переименован в `fox.glb` без изменения содержимого. Модель PixelMannen © 2014, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Скелет и анимация © 2014 tomkranis. Конвертация © 2017 @AsoboStudio и @scurest. На эти работы распространяется [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Исходное уведомление в [licenses/Fox.md](licenses/Fox.md).

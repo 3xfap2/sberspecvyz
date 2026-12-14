@@ -62,7 +62,7 @@ export async function playGame(options) {
   return showStage();
 }
 
-async function renderGame({ art, program, onAdvance, canvas, controls, viewPicker, mouseLock, status, goal, game, signal, onSelect, onPreview, travel, cue, saveId, restart, world }) {
+async function renderGame({ art, sprites, program, onAdvance, canvas, controls, viewPicker, mouseLock, status, goal, game, signal, onSelect, onPreview, travel, cue, saveId, restart, world }) {
   const B = await loadBabylon();
   if (signal.aborted) return;
   const palette = { ...themes[game.theme], ...landscapes[game.world?.biome] };
@@ -309,16 +309,22 @@ async function renderGame({ art, program, onAdvance, canvas, controls, viewPicke
   const hero = new B.TransformNode('hero', scene);
   hero.rotation.y = level.adventure ? Math.PI + .36 : Math.PI;
   const limbs = [];
-  function drawnHero(){
-    const parts=new Map(), sprite=new B.TransformNode('pixel-hero',scene);
-    sprite.parent=hero;
-    sprite.billboardMode=B.TransformNode.BILLBOARDMODE_Y;
-    sprite.position.y=.12;
+  const originals=new Map();
+  function pixelModel(key,size){
+    const data=key==='hero'?art:sprites?.[key];
+    if(!data||!/^[0-7]{144}$/.test(data)||!/[1-7]/.test(data))return null;
+    const sprite=new B.TransformNode('pixel-'+key,scene);
+    sprite.scaling.setAll(size/1.62);
+    if(originals.has(key)){
+      for(const mesh of originals.get(key))mesh.clone(mesh.name,sprite);
+      return sprite;
+    }
+    const parts=new Map();
     // Combine neighbouring pixels and merge by colour. At most seven draw calls.
     for(let i=0;i<144;){
-      const ink=art[i];
+      const ink=data[i];
       let end=i+1;
-      while(end%12&&art[end]===ink)end++;
+      while(end%12&&data[end]===ink)end++;
       if(ink!=='0'){
         const pieces=parts.get(ink)||[];
         pieces.push(box(.135*(end-i),.136,.32,(i%12+(end-i)/2-6)*.135,(11.5-Math.floor(i/12))*.135,0,pixelArt.palette[ink]));
@@ -330,6 +336,20 @@ async function renderGame({ art, program, onAdvance, canvas, controls, viewPicke
       const mesh=B.Mesh.MergeMeshes(pieces,true);
       mesh.parent=sprite;
     }
+    originals.set(key,sprite.getChildMeshes());
+    return sprite;
+  }
+  if(sprites?.decor){
+    for(const [x,z] of [[-6,3],[6,3],[-13,11],[13,11],[-8,-7],[8,-7]]){
+      const decor=pixelModel('decor',3);
+      if(decor)decor.position.set(x,0,z);
+    }
+  }
+  function drawnHero(){
+    const sprite=pixelModel('hero',1.62);
+    sprite.parent=hero;
+    sprite.billboardMode=B.TransformNode.BILLBOARDMODE_Y;
+    sprite.position.y=.12;
     return moving=>{
       sprite.position.y=.12+(moving?.09:.025)*Math.sin(performance.now()*(moving?.016:.005));
     };
@@ -434,6 +454,9 @@ async function renderGame({ art, program, onAdvance, canvas, controls, viewPicke
 
   const patrolNodes = (level.patrols ?? []).map(guard => {
     const drone = new B.TransformNode(guard.id, scene);
+    const customGuard=pixelModel('enemy',1.8);
+    if(customGuard)customGuard.parent=drone;
+    else{
     cylinder(.94, .18, 0, .09, 0, '#2c3144', .94, drone);
     box(.76, .66, .62, 0, .5, 0, '#444b66', drone);
     box(.82, .48, .66, 0, .98, 0, '#353b52', drone);
@@ -441,6 +464,7 @@ async function renderGame({ art, program, onAdvance, canvas, controls, viewPicke
     ball(.18, 0, .99, .39, '#ff8e6e', drone, true);
     cylinder(.08, .34, 0, 1.36, 0, '#6a7394', .08, drone);
     ball(.22, 0, 1.56, 0, '#ffb347', drone, true);
+    }
     visionCone(guard.range, guard.halfAngle, drone);
     for (const mesh of drone.getChildMeshes()) mesh.isPickable = false;
     const initial = guardStateAt(guard, 0);
@@ -479,7 +503,9 @@ async function renderGame({ art, program, onAdvance, canvas, controls, viewPicke
   const tokens = level.items.map(item => {
     const token = new B.TransformNode(item.objectId, scene);
     token.position.set(item.x, .7, item.z);
-    if (item.kind === 'key') {
+    const drawn=pixelModel('item',1);
+    if(drawn){drawn.parent=token;drawn.position.y=-.5;}
+    else if (item.kind === 'key') {
       ring(.55, .11, 0, .16, 0, palette.accent, token).rotation.x = Math.PI / 2;
       box(.12, .52, .12, 0, -.16, 0, palette.accent, token);
       box(.27, .12, .12, .1, -.33, 0, palette.accent, token);
@@ -589,7 +615,7 @@ async function renderGame({ art, program, onAdvance, canvas, controls, viewPicke
     marker.setEnabled(false);
     const build = program ? programScene : plan ? expeditionScene : game.template === 'survival' ? survivalScene : game.template === 'puzzle' ? puzzleScene : courseScene;
     course = build({ B, scene, game, cue, hero, model, heroMotion, box, cylinder, ball, ring, material, camera, status, goal, controls, signal, compact,
-      canvas, program, cast, world, contactShadow, plan, kit, sun, fill, marker, limbs, reduced });
+      canvas, program, cast, world, contactShadow, plan, kit, sun, fill, marker, limbs, reduced, pixelModel });
   }
   if (onPreview) {
     scene.executeWhenReady(() => {

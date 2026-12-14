@@ -251,6 +251,10 @@ try {
     assert.equal(await evaluate('activeGame.publicationId'),new URL(href).searchParams.get('play'));
     assert.deepEqual(errors,[]);
     console.log('Edge: mobile plan, game, QR canvas, direct URL');
+  }else if(process.argv.includes('--creative')){
+    const {checkCreative}=await import('./creative.browser.mjs');
+    await checkCreative({send,evaluate,until,pause,screenshot});
+    assert.deepEqual(errors,[]);
   }else if(process.argv.includes('--author')){
     const {driver}=await import('./tour.browser.mjs');
     const {press,size}=driver({evaluate,send,until,pause,screenshot});

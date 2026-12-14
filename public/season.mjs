@@ -69,17 +69,24 @@ export function createRun(spec,allowedText){
   const first=savedMissions(spec)[0];
   const fork=first==='clinic'?['garden','pets']:first==='detective'?['lantern','maze']:
     spec.season==='festival'&&spec.program.code.includes('festivalV2=1')&&routes.length===5&&first?[routes[1][2],routes[1][0]]:null;
-  let detour=false;
+  const second=fork&&spec.season==='festival'&&routes.length===5&&spec.program.code.includes('beaconStory=1');
+  let detour=false,coast=false;
   const run={index:0,
     get helped(){return detour;},
-    get fork(){return run.waiting&&run.index===0&&routes.length===5&&fork;},
+    get fork(){
+      if(!run.waiting||routes.length!==5)return null;
+      if(run.index===0)return fork;
+      if(run.index===2&&second)return ['coast','square'];
+      return null;
+    },
     rounds:routes.length,waiting:false,
     get objects(){return inner.objects;},get assets(){return inner.assets;},get radius(){return inner.radius;},
     get state(){return inner.state;},get match(){return inner.match;},get board(){return inner.board;},
     get focus(){return inner.focus;},get inReach(){return inner.inReach;},
     get score(){return total+inner.score;},get ended(){return run.waiting?'':inner.ended;},set ended(value){inner.ended=value;},set hint(value){inner.hint=value;},
     get hint(){
-      if(run.fork)return 'Этап пройден! Выбери, куда отправиться дальше.';
+      if(run.fork)return run.index===2?'Этап пройден! Провести корабль сквозь туман или открыть праздник?':
+        'Этап пройден! Мира просит о помощи. Куда отправишься?';
       if(run.waiting)return 'Этап пройден! Нажми «Дальше» для продолжения.';
       if(inner.match||routes.length===1)return inner.hint;
       return 'Этап '+(run.index+1)+'/'+routes.length+' · '+inner.hint;
@@ -87,7 +94,10 @@ export function createRun(spec,allowedText){
     step(dx,dz,action,dt){
       if(run.waiting){
         if(!action)return;
-        if(run.fork&&dx<-.9){
+        if(run.fork&&run.index===2&&dx<-.9){
+          coast=true;
+          routes[3]=[...new Set(['solar','lighthouse',first])];
+        }else if(run.fork&&dx<-.9){
           detour=true;
           routes[1]=[fork[0],first,fork[1]];
         }
@@ -107,11 +117,16 @@ export function createRun(spec,allowedText){
       if(stage&&spec.robotTeam)for(const o of inner.objects.values())if(o.team===-1&&o.model==='buddy')o.model='robot';
       run.stage={...spec,story:'Ты за синих. Удар в красные ворота, назад + удар — пас',program:{test:[{to:'m0_ball',press:true}]}};
     }else{
-      run.stage=route?chapterMission(spec,route,run.index,detour):spec;
+      run.stage=route?chapterMission(spec,route,run.index,detour,coast):spec;
       if(detour&&run.index>0){
         const story=first==='clinic'?'Ты вырастил корм для питомника. Помоги остальным зверятам!':first==='detective'?'На свет фонарей вышел свидетель. Найди улики и пройди лабиринт!':'Мира запомнила твою помощь. Друзья принесут батарею ближе к площади.';
         run.stage={...run.stage,story:run.index===1?story:run.stage.story,
           world:{...run.stage.world,time:first==='clinic'?'day':'night'}};
+      }
+      if(coast){
+        run.stage.world={...run.stage.world,time:run.index===3?'dusk':'night',weather:run.index===3?'fog':'clear'};
+        run.stage.story=run.index===3?'Маяк погас в тумане. Восстанови питание и покажи кораблю путь к берегу.':
+          detour?'Друзья нашли линзу! Вместе проведите корабль к пирсу.':'Корабль ждёт сигнала. Найди линзу и зажги огонь на пирсе.';
       }
       inner=createProgram(run.stage.program.code,allowedText);
     }

@@ -3,6 +3,7 @@ import { demoWorld } from './procedural.mjs';
 import { verifyProgram } from './game-program.mjs';
 import { sample } from './expedition.mjs';
 import { adventures } from './adventures.mjs';
+import {buildRule,effects,readRules} from './block-rules.mjs';
 
 // Each mission adds objects, rules and a test path to the same bounded game program.
 // Object positions are local to the district. No user text is emitted as code.
@@ -335,13 +336,21 @@ export function buildMissions(prompt,current,difficulty='normal') {
   return tested(game,keys,prompt,current,difficulty,keys.join()==='bridge,delivery,cafe'?'city':'');
 }
 
-function compose(keys,prompt,current,difficulty,finale=''){
+export function buildBlocks(prompt,rows,difficulty='normal',current=null){
+  const blocks=readRules(rows);
+  const game=compose(blocks.map((_,i)=>'rule'+i),prompt,current,difficulty,'',blocks);
+  verifyProgram(game.program);
+  return {...game,blocks};
+}
+
+function compose(keys,prompt,current,difficulty,finale='',blocks=null){
   const world=demoWorld(prompt,current?.world);
   const theme=/сладк|конфет/iu.test(prompt)?'candy':/лун[еау]|планет|космо/iu.test(prompt)?'space':/океан|подвод/iu.test(prompt)?'ocean':current?.theme||'forest';
-  const hero=(keys[0]==='clinic' && !current && !/играю за/iu.test(prompt)?'doctor':requestedHero(prompt,current))||current?.hero||missions[keys[0]][2];
+  const hero=(keys[0]==='clinic' && !current && !/играю за/iu.test(prompt)?'doctor':requestedHero(prompt,current))||current?.hero||(blocks?'explorer':missions[keys[0]][2]);
   const festival=keys.length>1;
-  const story=finale==='city'?'Почини мост, разнеси приглашения и открой кафе. Затем вернись к Мире на площадь.':missionStory(keys);
-  const title=keys.map(k=>missions[k][1]).join(' · ').slice(0,55);
+  const story=blocks?'Следуй своим правилам. Твоя цель — '+blocks.map(row=>effects[row[2]]).join(', затем ')+'.':
+    finale==='city'?'Почини мост, разнеси приглашения и открой кафе. Затем вернись к Мире на площадь.':missionStory(keys);
+  const title=blocks?'Мои правила · '+effects[blocks[0][2]]:keys.map(k=>missions[k][1]).join(' · ').slice(0,55);
   const setup=[],steps=[],rules=[];
   const speed={easy:2,normal:3,hard:4.2}[difficulty];
   const radius=keys.length>1?50:30;
@@ -355,7 +364,8 @@ function compose(keys,prompt,current,difficulty,finale=''){
     const lateral=sample(world.seed,index,43)>.5?1:-1;
     const spread=.78+sample(world.seed,index,47)*.44;
     const depth=.83+sample(world.seed,index,45)*.26;
-    missions[key][3]({
+    const build=blocks?m=>buildRule(m,blocks[index]):missions[key][3];
+    build({
       festival,previous:keys[index-1],invited:keys.slice(0,index).includes('delivery'),
       speed,approach:index===2?11*mirror:0,
       add(id,model,x,z,size,hidden=false){
@@ -384,7 +394,14 @@ function compose(keys,prompt,current,difficulty,finale=''){
       rules.push('if(stage>='+from+'&&stage<'+(once?from+1:steps.length)+'){'+code+'}');
     }
   }
-  if(finale){
+  if(finale==='crew'||finale==='captain'){
+    const team=finale==='crew';
+    const start=steps.length;
+    setup.push('spawn("harbor","building_tower_A_blue",0,-14,5);spawn("lens","crystal",'+(team?5:17)+',-12,1.8);spawn("signal","star",0,-14,3);hide("signal");');
+    rules.push('if(stage=='+(start+1)+'){move("lens",x,z);lift("lens",2);}');
+    steps.push({to:'lens',label:team?'Возьми у друзей линзу.':'Подбери линзу на берегу.',effect:'',when:'near("lens",2)&&action',frame:'',press:true,wait:0},
+      {to:'harbor',label:'Подай кораблю сигнал с башни!',effect:'hide("lens");show("signal");lift("signal",5);',when:'near("harbor",3)&&action',frame:'',press:true,wait:0});
+  }else if(finale){
     const help=finale==='team';
     setup.push('spawn("m0_mira","buddy",0,-13,2);spawn("m0_light","battery",'+(help?5:17)+',-12,1.8);');
     const start=steps.length;
@@ -393,6 +410,9 @@ function compose(keys,prompt,current,difficulty,finale=''){
       {to:'m0_mira',label:'Отнеси батарею Мире на площадь и включи огни!',effect:'hide("m0_light");',when:'near("m0_mira",2)&&action',frame:'',press:true,wait:0});
   }
   function show(i){
+    if(i===steps.length&&blocks)return 'win("Все твои правила сработали. Победа!");';
+    if(i===steps.length&&finale==='crew')return 'win("Команда маяка! Вы встретили корабль, и капитан пригласил всех на борт.");';
+    if(i===steps.length&&finale==='captain')return 'win("Хранитель берега! Корабль в гавани. Капитан доверил тебе маяк.");';
     if(i===steps.length&&finale)return finale==='team'?'win("Огни дружбы! Вместе вы осветили весь город.");':'win("Праздник открыт! Ты вернул свет на площадь.");';
     if(i===steps.length&&festival){
       const endings={bridge:'По мосту пришли гости. Вы соединили два берега!',delivery:'Все приглашения вручены. Город собрался на праздник!',
@@ -409,7 +429,7 @@ function compose(keys,prompt,current,difficulty,finale=''){
   // Split long chains to stay within the interpreter's nesting limit.
   const dispatch=stages.length<=10?stages.join('else '):
     'if(stage<10){'+stages.slice(0,10).join('else ')+'}else{'+stages.slice(10).join('else ')+'}';
-  const code='let route_'+keys.join('_')+'=0,stage=0,ready=0,festivalV2=1;function setup(){arena('+radius+');'+setup.join('')+show(0)+'}function tick(){'+rules.join('')+dispatch+'}';
+  const code='let route_'+keys.join('_')+'=0,stage=0,ready=0,festivalV2=1,beaconStory=1;function setup(){arena('+radius+');'+setup.join('')+show(0)+'}function tick(){'+rules.join('')+dispatch+'}';
   const test=steps.map(({to,press,wait})=>({to,press,wait}));
   return {title,story,hero,theme,world,
     difficulty,template:'program',mode:'quest',item:'star',mission:'collect',count:2,speed:3,obstacles:0,
@@ -431,8 +451,9 @@ function tested(game,keys,prompt,current,difficulty,finale){
   throw problem;
 }
 
-export function chapterMission(spec,keys,index,helped=false){
-  const finale=index===4&&spec.season==='festival'&&spec.program.code.includes('festivalV2=1')?(helped?'team':'solo'):'';
+export function chapterMission(spec,keys,index,helped=false,coast=false){
+  const finale=index===4&&spec.season==='festival'&&spec.program.code.includes('festivalV2=1')?
+    coast?(helped?'crew':'captain'):(helped?'team':'solo'):'';
   const world={...spec.world,seed:(spec.world.seed+Math.imul(index,2654435761))>>>0,
     time:['day','day','dusk','night','day'][index]};
   const input={...spec,world};

@@ -5,6 +5,7 @@ import {parseStages,seasonFor} from './public/season.mjs';
 import { chooseHero, requestedHero } from './hero-choice.mjs';
 import { heroNames } from './public/heroes.mjs';
 import { verifyProgram } from './public/game-program.mjs';
+import {readRules} from './public/block-rules.mjs';
 import { planValley, validPlan } from './public/valley.mjs';
 import { chat } from './providers.mjs';
 import { demoWorld, parseWorld, promptSeed, worldSchema } from './public/procedural.mjs';
@@ -86,6 +87,10 @@ export function parseGame(value) {
       const {v,code,test}=value.program;
       game.program={v,code,test:test.map(({to,press,wait})=>({to,press,wait}))};
       game.template='program';
+      if(value.blocks!==undefined){
+        if(value.season||value.stages||!code.startsWith('let route_rule0'))return null;
+        game.blocks=readRules(value.blocks);
+      }
       if(value.stages!==undefined){
         if(value.season!=='campaign')return null;
         game.stages=parseStages(value.stages,suitableText);

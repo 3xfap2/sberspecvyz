@@ -1535,9 +1535,12 @@
                     <button class="prompt-chip" type="button" data-example="В лесу панда играет в футбол, строит мост и идёт в питомник">Три приключения</button>
                   </div>
                   <details id="studioTasks"></details>
+                  <button type="button" id="openBlocks" class="btn btn--outline">Собрать правила в Blockly</button>
                   <details id="drawHero">
-                    <summary>Нарисовать своего героя</summary>
-                    <p>Закрась клетки. Игролаб превратит рисунок в объёмного героя для твоего черновика. В публикации останется обычный герой.</p>
+                    <summary>Нарисовать мир и героев</summary>
+                    <p>Каждый рисунок хранится в твоём черновике. Другие игроки увидят обычные модели.</p>
+                    <div class="art-types" role="group" aria-label="Что рисуем"></div>
+                    <p class="art-help"></p>
                     <div class="drawing">
                       <canvas width="240" height="240" aria-label="Поле рисунка 12 на 12"></canvas>
                       <div><div class="inks"></div>
@@ -1560,7 +1563,7 @@
                   <div class="cloud-mode" id="cloudChoice" hidden>
                     <label for="useCloud">Использовать ИИ<input type="checkbox" id="useCloud" aria-describedby="cloudChoiceInfo"></label>
                     <div id="cloudChoiceInfo">
-                      <p><b>Без ИИ</b> Игролаб соберёт игру из готовых заданий. В каталоге их 84. Выбери до трёх или опиши идею своими словами.</p>
+                      <p><b>Без ИИ</b> Игролаб соберёт игру из готовых заданий. В каталоге их <span id="taskCount">больше 80</span>. Выбери до трёх или опиши идею своими словами.</p>
                       <p><b>С ИИ</b> Игролаб напишет код под твои правила. Например, мост появится, когда ты зажжёшь все фонари.</p>
                       <small>Запрос к ИИ тратит 1 попытку из общего лимита.</small>
                     </div>
@@ -1598,6 +1601,8 @@
                 <div class="field">
                   <label for="editGameSelect">Выбери черновик</label>
                   <select id="editGameSelect" class="text-input"></select>
+                  <button type="button" class="btn btn--outline btn--sm" id="editArt">Изменить рисунки</button>
+                  <button type="button" class="btn btn--outline btn--sm" id="editBlocks" hidden>Изменить блоки</button>
                 </div>
                 <div class="field">
                   <div class="cloud-mode" id="cloudEdit" hidden>
@@ -2152,7 +2157,7 @@
           title: draft.gameSpec.title,
           badge: `${kind} · ${diff}${demoNote} · Версия ${draft.version}`,
           gameSpec: draft.gameSpec,
-          draftId: draft.id, art:draft.art,
+          draftId: draft.id, art:draft.art, sprites:draft.sprites,
           version: draft.version,
           remixOf: draft.remixOf || null,
         };
@@ -2363,6 +2368,7 @@
         };
       }
       if(extra.art)draft.art=extra.art;
+      if(extra.sprites)draft.sprites=extra.sprites;
       draft.owner = login;
       draft.gameSpec = result.game;
       draft.source = result.source;
@@ -2759,7 +2765,7 @@
       const grid = document.getElementById('cabinetGamesGrid');
       const progress=document.getElementById('authorProgress');
       const kinds=new Set(shelf.drafts.map(d=>d.gameSpec.program?.code.match(/^let route_([a-z_]+)/)?.[1]||d.gameSpec.template||'quest'));
-      const badges=[shelf.drafts.length&&'Первая игра',shelf.drafts.some(d=>d.version>1)&&'Редактор',shelf.drafts.some(d=>d.remixOf)&&'Ремикс',shelf.drafts.some(d=>d.art)&&'Художник',kinds.size>=3&&'Экспериментатор'].filter(Boolean);
+      const badges=[shelf.drafts.length&&'Первая игра',shelf.drafts.some(d=>d.version>1)&&'Редактор',shelf.drafts.some(d=>d.remixOf)&&'Ремикс',shelf.drafts.some(d=>d.art||Object.keys(d.sprites||{}).length)&&'Художник',kinds.size>=3&&'Экспериментатор'].filter(Boolean);
       progress.textContent=badges.length?'Студия · Уровень '+badges.length+' из 5 — '+badges.join(' · '):'';
       progress.hidden=!badges.length;
       const drafts = loadDrafts();
@@ -2857,7 +2863,7 @@
         const choices = studioControls ? studioControls.getChoices() : { difficulty: 'normal' };
         feedback.textContent = 'Придумываем правила и проверяем, можно ли победить…';
         const result = await gameApi('game-specs', { prompt: idea, ...choices });
-        const draft = await upsertDraft(idea, result, null, {art:pixelArt.value()});
+        const draft = await upsertDraft(idea, result, null, pixelArt.value());
         pixelArt.clear();
         feedback.textContent = 'Игра сохранена в «Моих играх».';
         feedback.className = 'studio-feedback studio-feedback--ok';
@@ -2888,12 +2894,59 @@
     }
 
     function updateHistory(draft) {
+      document.getElementById('cab-panel-edit').classList.toggle('editing-blocks',!!draft?.gameSpec?.blocks);
+      document.getElementById('editArt').hidden=!draft;
+      document.getElementById('editBlocks').hidden=!draft?.gameSpec?.blocks;
       const undo = document.getElementById('undoDraft');
       const redo = document.getElementById('redoDraft');
       undo.disabled = !draft?.past?.length;
       redo.disabled = !draft?.future?.length;
       document.getElementById('draftHistory').hidden = undo.disabled && redo.disabled;
     }
+
+    async function launchBlocks(draft){
+      const input=document.getElementById('cabIdeaInput');
+      const prompt=draft?.idea||input.value.trim()||'Моя игра из блоков';
+      const {suitableText}=await import('./child-text.mjs');
+      if(!suitableText(prompt,300))throw Error('Опиши игру без грубых слов, ссылок и личных данных.');
+      const difficulty=draft?.gameSpec?.difficulty||studioControls.getChoices().difficulty;
+      const {openBlocks}=await import('./block-studio.mjs');
+      await openBlocks({prompt,difficulty,current:draft?.gameSpec,save:async game=>{
+        const saved=await upsertDraft(prompt,{game,source:'demo'},draft?.id,draft?{}:pixelArt.value());
+        if(!draft){pixelArt.clear();input.value='';input.dispatchEvent(new Event('input'));}
+        openGameModal(buildPreviewGame(saved));
+      }});
+    }
+    document.getElementById('openBlocks').onclick=()=>launchBlocks().catch(e=>document.getElementById('cabCreateFeedback').textContent=e.message);
+    document.getElementById('editBlocks').onclick=()=>{
+      const draft=loadDrafts().find(d=>d.id===editSelect.value);
+      if(draft?.gameSpec?.blocks)launchBlocks(draft).catch(e=>editFb.textContent=e.message);
+    };
+    document.getElementById('editArt').onclick=()=>{
+      const draft=loadDrafts().find(d=>d.id===editSelect.value);
+      if(!draft)return;
+      const dialog=document.createElement('dialog');
+      dialog.className='creative-dialog';
+      dialog.innerHTML='<h2>Мои рисунки</h2><div class="creative-actions"><button class="btn btn--accent">Сохранить</button><button class="btn btn--outline">Отмена</button></div><p role="status"></p>';
+      const panel=artTemplate.cloneNode(true);
+      for(const el of [panel,...panel.querySelectorAll('[id]')])el.removeAttribute('id');
+      panel.open=true;panel.querySelector('summary').remove();
+      const [save,cancel]=dialog.querySelectorAll('button');
+      dialog.querySelector('.creative-actions').before(panel);
+      const editor=artEditor(panel,draft);
+      dialog.onclose=()=>dialog.remove();
+      cancel.onclick=()=>dialog.close();
+      save.onclick=async()=>{
+        save.disabled=true;
+        try{
+          const next={...draft,...editor.value(),updatedAt:Date.now()};
+          await saveDrafts(loadDrafts().map(d=>d.id===draft.id?next:d));
+          scenePreviews.delete(draft.id);
+          dialog.close();renderCabinetGames();renderMyGames();openGameModal(buildPreviewGame(next));
+        }catch(e){dialog.querySelector('[role=status]').textContent=e.message;save.disabled=false;}
+      };
+      document.body.append(dialog);dialog.showModal();
+    };
 
     async function restoreVersion(undo) {
       const draft = loadDrafts().find(d=>d.id===editSelect.value);
@@ -3220,7 +3273,7 @@
           travel: roaming ? { entrance, found: visited.get(zoneX + ',' + zoneZ), offerTravel } : null,
           onPreview: draftId && sector === 1 && !zoneX && !zoneZ ? canvas => capturePreview(draftId, canvas) : null,
           saveId: game.adventure ? JSON.stringify(['valley', loadUser()?.login, draftId || activeGame.publicationId || activeGame.id, game.world.seed, game.adventure, game.objectEdits]) : null,
-          art:activeGame.art, restart: restart === true, cue: gameMusic.cue, game, signal: session.signal, status: questStatus, goal: questGoal,
+          art:activeGame.art, sprites:activeGame.sprites, restart: restart === true, cue: gameMusic.cue, game, signal: session.signal, status: questStatus, goal: questGoal,
           canvas: document.getElementById('questCanvas'),
           controls: document.getElementById('questControls'),
           viewPicker: document.getElementById('questView'),
@@ -3392,6 +3445,12 @@
       }
     });
     reviseQuest.addEventListener('click', () => {
+      if(activeGame?.gameSpec?.blocks){
+        const draft=loadDrafts().find(d=>d.id===activeGame.draftId);
+        closeGameModal();
+        if(draft){openDraftEditor(draft.id);document.getElementById('editBlocks').click();}
+        return;
+      }
       if(activeGame?.gameSpec?.program){
         programEdit.hidden=false;
         programChange.focus();
@@ -3605,7 +3664,10 @@
       for(const id of ['cloudChoice','cloudEdit'])document.getElementById(id).hidden=!mode.optional;
     }).catch(()=>{document.getElementById('cloudChoice').hidden=true;});
     const ideaBox=document.getElementById('cabIdeaInput');
-    if(location.protocol!=='file:')import('./task-catalog.mjs').then(({mountCatalog})=>mountCatalog(document.getElementById('studioTasks'),ideaBox));
+    if(location.protocol!=='file:')import('./task-catalog.mjs').then(({mountCatalog,taskLabels})=>{
+      document.getElementById('taskCount').textContent=Object.keys(taskLabels).length;
+      mountCatalog(document.getElementById('studioTasks'),ideaBox);
+    });
     let timerPlan;
     function previewIdea(){
       for(const b of document.querySelectorAll('.young-options button'))b.setAttribute('aria-pressed',String(ideaBox.value===b.textContent));

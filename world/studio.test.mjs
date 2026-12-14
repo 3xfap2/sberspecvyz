@@ -9,16 +9,17 @@ import {connectStorage,deployment} from '../persistent.mjs';
 import {ledger,paidScope,bindPayment,paidFetch} from '../payments.mjs';
 import {plan,comparePlan} from '../public/plan.mjs';
 import {prepareSeason,createRun,routeFor} from '../public/season.mjs';
-import {buildMissions,chapterMission,missionIds,savedMissions,stageTasks} from '../public/missions.mjs';
+import {buildMissions,buildBlocks,chapterMission,missionIds,savedMissions,stageTasks} from '../public/missions.mjs';
+import {triggers,effects} from '../public/block-rules.mjs';
 import {taskLabels} from '../public/task-catalog.mjs';
 import {adventures,districts} from '../public/adventures.mjs';
 import {parseGame,suitableText} from '../game-spec.mjs';
 import {makeCourse,checkCourse} from '../public/course.mjs';
 import {walkTo,verifyProgram} from '../public/game-program.mjs';
 
-test('Все 84 кнопки каталога однозначно выбирают задание в своей теме',()=>{
+test('Все кнопки каталога однозначно выбирают задание в своей теме',()=>{
   const keys=districts.flatMap(([,ids])=>ids.split(' ')).sort();
-  assert.equal(keys.length,84);
+  assert.equal(keys.length,86);
   assert.deepEqual(keys,Object.keys(stageTasks).sort());
   assert.deepEqual(keys,Object.keys(taskLabels).sort());
   for(const key of keys)assert.deepEqual(missionIds(taskLabels[key]),[key]);
@@ -73,15 +74,59 @@ test('Автопилот исправляет разрыв паркура и п�
     assert.equal(course.obstacles.length,0);
   }
 });
-test('Город друзей проходится в двух ветках с разными финалами',()=>{
+test('Блоки сохраняются, проверяются и запускают только заданные действия',()=>{
+  for(const target of Object.keys(triggers))for(const effect of Object.keys(effects)){
+    const blocks=[[target,4,effect],['key',1,'friend'],['pad',2,'guard']];
+    const game=buildBlocks('Панда на луне',blocks,'hard');
+    assert.deepEqual(parseGame(game).blocks,blocks);
+    verifyProgram(game.program,suitableText,12);
+    const g=createRun(game);
+    assert.equal(g.objects.get('m0_'+effect).visible,false);
+    const frame=(x,z,a)=>g.step(x,z,a,.05);
+    for(let i=0;i<4;i++){
+      walkTo(g,g.objects.get('m0_part'+i),frame);
+      if(target!=='pad')frame(0,0,true);
+      assert.equal(g.objects.get('m0_'+effect).visible,i===3);
+    }
+    assert.equal(parseGame({...game,blocks:[['star',9,'portal']]}),null);
+  }
+  for(const bad of [[],[['star',0,'friend']],[['__proto__',1,'portal']],[['key',1,'run()']],Array(4).fill(['pad',2,'friend']),[['key',2,'storm'],['key',1,'frost']]]){
+    assert.throws(()=>buildBlocks('Игра',bad));
+  }
+});
+
+test('Три стража сохраняют две печати после столкновения в последней фазе',()=>{
+  assert.deepEqual(missionIds('Ледяной босс'),['frost']);
+  assert.deepEqual(missionIds('Босс льда'),['frost']);
+  assert.deepEqual(missionIds('Грозовой босс'),['storm']);
+  for(const key of ['giant','frost','storm']){
+    const game=buildMissions(taskLabels[key]);
+    const g=createRun(game),boss=g.objects.get('m0_'+key);
+    const play=(x,z,a)=>g.step(x,z,a,.05);
+    for(const item of game.program.test.slice(0,3)){
+      walkTo(g,g.objects.get(item.to),play);
+      if(item.press)play(0,0,true);
+      for(let j=0;j<Math.round(item.wait*20);j++)play(0,0,false);
+    }
+    assert.equal(boss.scale,.56);
+    g.state.x=boss.x;g.state.z=boss.z;play(0,0,false);
+    assert.equal(g.state.z,g.objects.get('m0_base').z);
+    assert.equal(g.focus.id,'m0_seal2');
+    assert.equal(g.objects.get('m0_seal1').visible,false);
+  }
+});
+
+test('Город друзей проходит две развилки, четыре финала воспроизводятся по журналу',()=>{
   const spec=prepareSeason(buildMissions('Город друзей'));
-  for(const help of [false,true]){
+  const endings=new Set();
+  for(const coast of [false,true])for(const help of [false,true]){
     const g=createRun(spec);
-    let ticks=0;
-    function frame(x,z,a=false){assert.ok(++ticks<18000);g.step(x,z,a,.05);}
+    const journal=[];
+    function frame(x,z,a=false){assert.ok(journal.length<18000);journal.push([x,z,a]);g.step(x,z,a,.05);}
     for(let i=0;i<5;i++){
-      if(i){assert.ok(g.waiting);frame(i===1&&help?-1:0,0,true);}
-      if(i===4)assert.equal(g.objects.get('m0_light').x,help?5:17);
+      if(i){assert.ok(g.waiting);assert.equal(!!g.fork,i===1||i===3);frame((i===1&&help)||(i===3&&coast)?-1:0,0,true);}
+      if(i===3&&coast)assert.equal(g.stage.world.weather,'fog');
+      if(i===4)assert.equal(g.objects.get(coast?'lens':'m0_light').x,help?5:17);
       for(const item of g.stage.program.test){
         walkTo(g,g.objects.get(item.to),frame);
         if(item.press&&!g.waiting)frame(0,0,true);
@@ -89,8 +134,13 @@ test('Город друзей проходится в двух ветках с �
       }
     }
     assert.equal(g.ended,'win');
-    assert.match(g.hint,help?/Огни дружбы/:/Праздник открыт/);
+    endings.add(g.hint);
+    const copy=createRun(parseGame(spec));
+    for(const [x,z,a] of journal)copy.step(x,z,a,.05);
+    assert.equal(copy.hint,g.hint);
+    assert.equal(copy.ended,'win');
   }
+  assert.equal(endings.size,4);
 });
 const env={RENDER:'true',IGROLAB_STORE_URL:'rediss://fixture',IGROLAB_STORE_KEY:'aa'.repeat(32),
   LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'test-only'};

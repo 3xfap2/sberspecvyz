@@ -97,6 +97,7 @@ export function programScene(ctx) {
     signal.addEventListener('abort',()=>shadows.dispose(),{once:true});
   }
   const environment=wide && districts(ctx,city,shadows);
+  const encounter=[...objects.values()].find(o=>/^m\d_(giant|frost|storm)$/.test(o.id));
   function shape(o){
     const root=new B.TransformNode(o.id,scene);
     const kind=o.model;
@@ -127,6 +128,24 @@ export function programScene(ctx) {
         box(.89,.065,.06,0,.65,s*.42,'#ffe7a7',root);
         box(.06,.065,.89,s*.42,.65,0,'#ffe7a7',root);
       }
+    }else if(kind==='robot'&&/^m\d_(giant|frost|storm)$/.test(o.id)){
+      const style=o.id.split('_')[1],ice=style==='frost',storm=style==='storm';
+      const tone=ice?'#4ed5fa':storm?'#7956ce':'#c77d46';
+      const trim=ice?'#d8fcff':storm?'#ffcd42':'#adde65';
+      if(storm){
+        for(const x of [-.24,0,.24])ball(.52,x,.52,0,tone,root);
+        for(const s of [-1,1])box(.075,.32,.075,.22*s,.24,0,trim,root,true).rotation.z=-.42*s;
+      }else{
+        box(.56,.48,.46,0,.44,0,tone,root);
+        for(const s of [-1,1]){
+          box(.23,.36,.33,s*.18,.18,0,tone,root);
+          box(.22,.41,.38,s*.4,.47,0,trim,root).rotation.z=.22*s;
+          if(ice)cylinder(.22,.54,s*.4,.83,0,trim,.01,root);
+        }
+      }
+      box(.72,.42,.55,0,.84,0,tone,root);
+      box(.65,.23,.58,0,.83,0,'#1c2854',root);
+      for(const s of [-1,1])for(const z of [-.29,.29])ball(.12,s*.15,.83,z,trim,root,true);
     }else if(kind==='robot'){
       box(.65,.46,.48,0,.8,0,'#e1ebff',root);
       box(.55,.28,.05,0,.82,.25,'#14223e',root);
@@ -237,7 +256,10 @@ export function programScene(ctx) {
   const nodes=[...objects.values()].map(o=>{
     const role=ctx.cast.get(o.id);
     let root,motion;
-    if(role&&role!=='robot'){
+    const boss=o.id.match(/(?:^|_)(giant|frost|storm)$/)?.[1];
+    if(boss||o.team===-1||/(?:^|_)(?:enemy|boss|guard|rival|chick|keeper)\d*$/.test(o.id))root=ctx.pixelModel('enemy',o.size);
+    else if(['star','coin','key','shell','crystal','battery','egg'].includes(o.model))root=ctx.pixelModel('item',o.size);
+    if(!root&&role&&role!=='robot'){
       root=new B.TransformNode(o.id,scene);
       motion=animateHero(model,root,role);
       if(!motion){root.dispose();root=null;}
@@ -251,6 +273,11 @@ export function programScene(ctx) {
       }
     }
     root??=model(o.model,0,0,0,o.size)?.root||shape(role==='robot'?{...o,model:'robot'}:o);
+    if(boss){
+      const tint={giant:'#ff9d27',storm:'#bf71ff',frost:'#48ecff'}[boss];
+      ring(1.13,.052,0,.065,0,tint,root,true);
+      for(let j=-1;j<2;j++)box(.14,j===0?.34:.24,.14,j*.2,1.18,0,tint,root,true).rotation.z=-j*.38;
+    }
     for(const mesh of root.getChildMeshes())if(shadows)shadows.addShadowCaster(mesh,false);
     let movedAt=-1;
     const animate=motion&&(time=>{
@@ -384,7 +411,7 @@ export function programScene(ctx) {
       pointer.scaling.setAll(Math.max(.75,f.size*.43)+Math.sin(time*4)*.045);
     }
     const rising=game.clockTown&&objects.get('sun').visible;
-    const zoom=rising?1.8:program.match?(aspect<.9?1.93:1.55):aspect<.9?1.32:1;
+    const zoom=rising?1.8:program.match?(aspect<.9?1.93:1.55):encounter?(aspect<.9?1.62:1.4):aspect<.9?1.32:1;
     const reach=zoom*(rising?11:program.ended?7:10);
     if(!wide && show && aspect<.9){
       const offset=(f.x-state.x)*c-(f.z-state.z)*s;
@@ -408,8 +435,9 @@ export function programScene(ctx) {
     if(program.fork){
       const clinic=program.fork[0]==='garden'&&program.fork[1]==='pets';
       const detective=program.fork[0]==='lantern'&&program.fork[1]==='maze';
-      alternate.textContent=!clinic&&!detective?'Помочь друзьям':clinic?'Вырастить корм':'Зажечь фонари';
-      button.textContent=!clinic&&!detective?'Идти самому':clinic?'В питомник':'В лабиринт';
+      const coast=program.fork[0]==='coast';
+      alternate.textContent=coast?'К маяку':!clinic&&!detective?'Помочь друзьям':clinic?'Вырастить корм':'Зажечь фонари';
+      button.textContent=coast?'На площадь':!clinic&&!detective?'Идти самому':clinic?'В питомник':'В лабиринт';
     }else if(program.waiting)button.textContent='Дальше →';
     if(program.ended){
       status.dataset.won=String(program.ended==='win');

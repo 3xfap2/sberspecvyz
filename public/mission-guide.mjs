@@ -116,7 +116,9 @@ export function missionGuide({program,game,controls,goal,signal,world,compact},g
     }
     if(!ready||state.t>=tipUntil)tip.hidden=true;
     if(acted&&previous&&previous!==focus){
-      const lines=previous.id==='m0_light'?
+      const lines=previous.id==='lens'&&program.objects.has('harbor')?
+        ['Капитан','Я вижу берег! Нужен ещё один сигнал.','Как его подать?','Принеси линзу к башне и включи свет.']:
+        previous.id==='m0_light'?
         ['Мира',program.helped?'Я помню, как ты помог друзьям. Мы принесли батарею!':'Осталось зажечь огни!','Куда идти?','Найди меня на площади у красной точки и передай батарею.']:
         game.dialogue?.[previous.id]??dialogue[previous.id.replace(/^m\d_/,'')];
       if(Array.isArray(lines))talk(lines);

@@ -62,7 +62,7 @@ export async function tour(ctx){
   assert.match(await evaluate('feedback.textContent'),/три задания/);
   await reset();
   await press('#offlineTasks summary');
-  assert.equal(await evaluate('document.querySelectorAll(".task-list button").length'),84);
+  assert.equal(await evaluate('document.querySelectorAll(".task-list button").length'),86);
   await evaluate('const searchBox=document.querySelector(".task-filters input");searchBox.value="боулинг";searchBox.dispatchEvent(new Event("input"));void 0');
   await press('.task-list button:not([hidden])');
   assert.equal(await evaluate(field+'.value'),'Боулинг');

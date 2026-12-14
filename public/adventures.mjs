@@ -13,7 +13,7 @@ export const districts=[
   ['Кухня','pizza cafe burger soup salad picnic bakery market juice dishes','garden pizza delivery cafe'],
   ['Космос','rescue solar orbit rover launch comet drill docking eclipse gravity','solar rescue lantern maze'],
   ['Экспедиции','detective fish trade lighthouse volcano pearl tide treasure fossil glacier canyon dive geyser','lighthouse trade fish rescue'],
-  ['Загадки','maze lantern melody cipher mirrors echo clock scales portal freeze giant','lantern maze melody bridge'],
+  ['Загадки','maze lantern melody cipher mirrors echo clock scales portal freeze giant frost storm','lantern maze melody bridge'],
   ['Город','delivery traffic rail crane recycle library theater blackout','traffic delivery parking town']
 ];
 
@@ -461,17 +461,30 @@ add('freeze','Заморозь время',/замороз.{0,8}врем|ост�
   m.visit('gem','Забери кристалл. Не успел? Снова включи плиту.','hide("gem");',true,2,'near("gem",2)&&action&&t-ready<=5');
   m.visit('box','Спрячь кристалл в сундук.');
 });
-add('giant','Босс великан',/великан|босс(?:а|ом)?(?![а-яё])/iu,'wizard','успокой великана','Страж вырос из-за чар. Защити три кристалла, чтобы снять заклятие.',m=>{
-  m.add('guard','robot',0,12,6);m.add('base','pad',0,-2,3);
-  m.visit('base','Активируй щит от чар.');
-  for(let i=0;i<3;i++){
-    m.add('seal'+i,'crystal',[-9,9,0][i],[4,7,17][i],2);
-    m.during(['turn("guard",t);','patrol("guard",ox("base")-5,oz("base")+12,ox("base")+5,oz("base")+12,5);','guard("guard",ox("base"),oz("base")+11,12,2);'][i],true);
-    m.visit('seal'+i,['Активируй первый кристалл.','Пока страж патрулирует, коснись второго.','Страж идёт за тобой! Зажги последний.'][i],
-      'hide("seal'+i+'");resize("guard",'+[.75,.5,.3][i]+');');
+add('giant','Босс великан',/великан|(?<!(?:ледян|грозов)[а-яё]{1,4}\s)босс(?:а|ом)?(?![а-яё]|.{0,15}(?:ледян|гроз|льда))/iu,'wizard','успокой великана','Страж вырос из-за чар. Сними три печати и верни ему прежний рост.',m=>boss(m,'giant'));
+add('frost','Ледяной страж',/ледян.{0,6}(?:страж|босс)|босс.{0,7}(?:льда|ледян)/iu,'wizard','растопи ледяные чары','Верни стражу тепло. Удержи огонёк и догони льдину.',m=>boss(m,'frost'));
+add('storm','Повелитель грозы',/повелител.{0,6}гроз|грозов.{0,6}босс|босс.{0,6}гроз/iu,'wizard','утихомирь грозу','Дождись затишья, поймай искру и отведи грозу от деревни.',m=>boss(m,'storm'));
+
+export function boss(m,id,dormant=false){
+  m.add(id,'robot',0,11,5.6,dormant);m.add('base','pad',0,-2,3,dormant);
+  m.visit('base','Встань на щит и разбуди стража.','ready=t;show("seal0");');
+  for(let i=0;i<3;i++)m.add('seal'+i,'crystal',[-9,9,0][i],[4,7,17][i],2,dormant||i>0);
+  const crack=i=>'hide("seal'+i+'");resize("'+id+'",'+[.78,.56,.35][i]+');'+(i<2?'show("seal'+(i+1)+'");':'');
+  m.during('turn("'+id+'",t);',true);
+  if(id==='frost')hold(m,'seal0','1/3 · Согревай огонёк две секунды.',2,crack(0));
+  else if(id==='storm')gate(m,'seal0','1/3 · Стой рядом, пока искра не поднимется.',crack(0));
+  else m.visit('seal0','1/3 · Сними первую печать.',crack(0));
+  m.during('patrol("'+id+'",ox("base")-5,oz("base")+12,ox("base")+5,oz("base")+12,'+(m.speed+2)+');',true);
+  if(id==='giant')hold(m,'seal1','2/3 · Удерживай кристалл две секунды.',2,crack(1));
+  else{
+    m.during('move("seal1",ox("base")+8+3*sin(t*0.55),oz("base")+9+'+(id==='storm'?'3*cos(t*0.55)':'0')+');',true);
+    m.visit('seal1',id==='storm'?'2/3 · Поймай летящую искру.':'2/3 · Догони плывущую льдину.',crack(1));
   }
-  m.visit('guard','Теперь страж маленький. Подружись с ним!','jump(7);');
-});
+  // Contact sends the player to the shield, keeping both cleared phases.
+  m.during('seek("'+id+'",x,z,'+(m.speed*.65).toFixed(2)+');if(near("'+id+'",1.3)){teleport(ox("base"),oz("base"));move("'+id+'",ox("base")-10,oz("base")+9);}',true);
+  m.visit('seal2','3/3 · Обойди стража и сними последнюю печать!',crack(2));
+  m.visit(id,'Чары сняты! Подойди и подружись со стражем.','jump(7);');
+}
 
 add('rail','Железная дорога',/железн.{0,6}дорог|машинист/iu,'builder','открой железную дорогу','Соедини пути и проводи вагон до станции.',m=>{
   m.add('cart','space_spacetruck_trailer',0,-2,3);

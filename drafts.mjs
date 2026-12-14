@@ -53,6 +53,8 @@ export function draftStore(path) {
     const current=read(owner);
     if(rev!==current.rev)return 409;
     for(const d of drafts){
+      if(d?.sprites!==undefined&&(!d.sprites||typeof d.sprites!=='object'||Array.isArray(d.sprites)||
+        Object.entries(d.sprites).some(([k,v])=>!['enemy','item','decor'].includes(k)||typeof v!=='string'||!/^[0-7]{144}$/.test(v))))return 422;
       if(!d||(d.art!==undefined&&(typeof d.art!=='string'||!/^[0-7]{144}$/.test(d.art)))||d.owner!==owner||typeof d.id!=='string'||!/^draft-[a-zA-Z0-9-]{1,90}$/.test(d.id)||
          !suitableText(d.idea,500)||!Number.isSafeInteger(d.updatedAt)||!Number.isSafeInteger(d.version)||
          ![d.past,d.future].every(v=>v===undefined||Array.isArray(v)&&v.length<=8))return 422;
