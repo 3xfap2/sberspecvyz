@@ -4,7 +4,8 @@ import {prepareSeason} from './public/season.mjs';
 import { createWorldRoute } from './world/route.mjs';
 import { buildMissions, missionIds, savedMissions } from './public/missions.mjs';
 import { writeGame, kitchenDemo } from './forge.mjs';
-import { GenerationError, providers, transcribe } from './providers.mjs';
+import {connectStorage,deployment} from './persistent.mjs';
+import { GenerationError, transcribe } from './providers.mjs';
 import { createServer } from 'node:http';
 import { pipeline } from 'node:stream/promises';
 import { readFile, stat } from 'node:fs/promises';
@@ -34,8 +35,17 @@ const types = { '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.html': 'text/
 function respond(response, status, value) {
   const settled=completePayment(status,value);
   if(settled)({status,value}=settled);
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  response.end(JSON.stringify(value));
+  function send(){
+    response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    response.end(JSON.stringify(value));
+  }
+  if(!response.checkpoint||status>=400&&!response.operation)return send();
+  response.checkpoint().then(send,()=>{
+    status=503;
+    response.removeHeader('set-cookie');
+    value={uncertain:true,error:{message:'Не удалось подтвердить сохранение. Попробуй позже.'}};
+    send();
+  });
 }
 
 function error(response, status, message) {
@@ -61,7 +71,7 @@ export function app({
   key = process.env.OPENAI_API_KEY,
   model = process.env.OPENAI_MODEL || 'gpt-6.2-sol',
   catalogPath = resolve(process.env.IGROLAB_DATA_DIR || projectDirectory, 'published-games.json'),
-  reserveAi, fixture=false, freeDemo=false,
+  reserveAi, fixture=false, freeDemo=false, store,
   messengerPath = resolve(dirname(catalogPath), 'messenger-data.json'),
   accountPath = resolve(dirname(catalogPath), 'accounts.json'),
   secureCookies = process.env.IGROLAB_SECURE_COOKIES === '1' || process.env.NODE_ENV === 'production',
@@ -80,12 +90,14 @@ export function app({
   askSurprise = args => askSurpriseQuestions({ ...args, router }),
 } = {}) {
   if(freeDemo){key='';router=null;imageKey='';stt=null;}
+  const configuredKey=key;
   const shelf = draftStore(resolve(dirname(catalogPath),'world-v4.sqlite'));
   const attempts = new Map();
   const auth = createAuth({ accountPath });
   const roblox = cacheRobloxLookup(redisUrl, lookupRoblox);
   const appWrites = new Map(), worldWrites = new Map();
   const book=ledger(dirname(catalogPath),accountPath);
+  if(store)book.checkpoint=store.save;
   // No verified ruble ceiling for images or speech. Use local previews and browser voice.
   if(!fixture){imageKey='';stt=null;}
   const covers = createCoverStore({directory:coverDirectory,key:imageKey,model:imageModel,generate:generateCover});
@@ -109,6 +121,7 @@ export function app({
   const messenger = createMessenger({ storagePath: messengerPath, findCatalogGame });
   const world = createWorldRoute({ catalogPath, findCatalogGame, messenger, redisUrl, respond, readJson, worldOptions, shelf });
   const server = createServer((request,response)=>paidScope(book,async()=>{
+    if(store&&!['HEAD','GET'].includes(request.method)&&request.url.startsWith('/api/'))response.checkpoint=store.save;
     response.setHeader('x-content-type-options', 'nosniff');
     response.setHeader('referrer-policy', 'no-referrer');
     response.setHeader('x-frame-options', 'DENY');
@@ -122,6 +135,9 @@ export function app({
     try { path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
     catch { error(response, 400, 'Не удалось прочитать адрес.'); return; }
     try {
+      if(path==='/api/v1/generator-mode'&&request.method==='GET'){
+        return respond(response,200,{data:{optional:!!(store&&configuredKey&&supported(router,model))}});
+      }
       if (path === '/api/v1/session') {
         const token = sessionToken(request);
         if (request.method === 'GET') {
@@ -294,6 +310,7 @@ export function app({
         let body;
         try { body = await readJson(request, ['/api/v1/games','/api/v1/game-specs'].includes(path) ? 32768 : 8192); }
         catch { error(response, 400, 'Запрос не удалось прочитать. Попробуй ещё раз.'); return; }
+        const key=store&&body.useCloud!==true?'':configuredKey;
         if(key&&['/api/v1/game-specs','/api/v1/game-inspiration','/api/v1/game-surprise'].includes(path)){
           const id=body.requestId??(fixture?randomUUID():null);
           if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(id))return error(response,400,'Обнови страницу перед созданием игры.');
@@ -345,7 +362,7 @@ export function app({
             body: { ...body, author },
             key,
             model,
-            generate: router ? args => generateCode({...args,router,longPlay:true}) : generate,
+            generate: router && key ? args => generateCode({...args,router,longPlay:true}) : generate,
             askSurprise,
             generationStatus,
           });
@@ -522,6 +539,7 @@ export function app({
     }
   },fixture));
   server.once('close', () => {
+    store?.close();
     shelf.close();
     world.close();
     auth.close();
@@ -541,6 +559,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const host = process.env.IGROLAB_HOST || '127.0.0.1';
   const port = Number(process.env.PORT || 4173);
   if (process.env.IGROLAB_DATA_DIR) mkdirSync(process.env.IGROLAB_DATA_DIR, { recursive: true, mode: 0o700 });
-  const freeDemo=process.env.IGROLAB_FREE_DEMO==='1'||process.env.RENDER==='true';
-  app(freeDemo?{freeDemo:true}:providers(process.env)).listen(port, host, () => console.log(`Игролаб: http://${host}:${port}`));
+  if(process.env.IGROLAB_STORE_URL&&!process.env.IGROLAB_DATA_DIR)throw Error('Для хранилища укажи IGROLAB_DATA_DIR');
+  const store=process.env.IGROLAB_STORE_URL?await connectStorage(process.env,process.env.IGROLAB_DATA_DIR):null;
+  if(store)process.env.IGROLAB_DATA_DIR=store.folder;
+  app({...deployment(process.env,store),store}).listen(port, host, () => console.log(`Игролаб: http://${host}:${port}`));
 }

@@ -1760,3 +1760,18 @@ test('Render Free отключает платные запросы при зад
   assert.equal((await response.json()).data.source,'demo');
   assert.equal(calls,0);
 });
+
+test('Облачная генерация доступна после входа и явного выбора, иначе работает демо',async t=>{
+  const {buildMissions}=await import('./public/missions.mjs');
+  let calls=0;
+  const request=await localServer(t,{key:'mock',router:{proxyApi:true},model:'openai/gpt-6.3-astra',
+    store:{save:async()=>{},close(){}},reserveAi:()=>true,
+    generateCode:async({prompt})=>{calls++;return buildMissions(prompt);}});
+  const body={prompt:'Курьер доставляет посылки'};
+  assert.equal((await (await request.raw('generator-mode')).json()).data.optional,true);
+  assert.equal((await request.raw('game-specs',{...body,useCloud:true})).status,401);
+  assert.equal((await (await request('game-specs',body)).json()).data.source,'demo');
+  assert.equal(calls,0);
+  assert.equal((await (await request('game-specs',{...body,useCloud:true})).json()).data.source,'ai');
+  assert.equal(calls,1);
+});

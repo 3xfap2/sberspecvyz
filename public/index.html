@@ -1497,6 +1497,16 @@
                 </div>
 
                 <form class="studio-form" id="cabCreateForm" novalidate>
+                  <button type="button" class="btn btn--outline" id="youngMode" aria-pressed="false">Простой режим · 6–9 лет</button>
+                  <div id="youngSteps" hidden>
+                    <b>1. Выбери историю или скажи свою</b>
+                    <div class="young-options">
+                      <button type="button" class="btn btn--outline">Кот играет в футбол</button>
+                      <button type="button" class="btn btn--outline">Панда строит мост</button>
+                      <button type="button" class="btn btn--outline">Робот работает в кафе</button>
+                    </div>
+                    <b>2. Нажми «Создать игру»</b>
+                  </div>
                   <div class="studio-selectors">
                     <div class="studio-choice-group" role="group" aria-labelledby="createDifficultyLabel">
                       <span class="studio-choice-label" id="createDifficultyLabel">Сложность</span>
@@ -1521,6 +1531,7 @@
                     <button class="prompt-chip" type="button" data-example="Трицератопс в открытом мире, зелёные холмы, дорога к замку. Зажги пять маяков.">Экспедиция</button>
                     <button class="prompt-chip" type="button" data-example="Пилот ведёт самолёт над снежными горами на закате. Пролети через шесть колец по извилистой дороге.">Авиаслалом</button>
                     <button class="prompt-chip" type="button" data-example="Открой пиццерию в городе. Прими 2 заказа, испеки пиццу и подай её гостям за монеты.">Пиццерия</button>
+                    <button class="prompt-chip" type="button" data-example="Город друзей. Построй мост, работай курьером и открой кафе">Город друзей</button>
                     <button class="prompt-chip" type="button" data-example="В лесу панда играет в футбол, строит мост и идёт в питомник">Три приключения</button>
                   </div>
                   <details id="drawHero">
@@ -1545,6 +1556,8 @@
                       <button type="submit" class="btn btn--accent" id="cabCreateSubmit">Создать игру <span class="btn-arrow">→</span></button>
                     </div>
                   </div>
+                  <label id="cloudChoice" hidden><input type="checkbox" id="useCloud"> Использовать ИИ для этой игры · из общего лимита</label>
+                  <div id="ideaPlan" class="idea-plan" aria-live="polite"></div>
                   <p class="voice-status" id="cabVoiceStatus" role="status"></p>
                   <div class="gen-bar" id="cabGenBar" aria-live="polite">
                     <span>Собираем твою игру...</span>
@@ -1579,6 +1592,8 @@
                   <select id="editGameSelect" class="text-input"></select>
                 </div>
                 <div class="field">
+                  <label id="cloudEdit" hidden><input type="checkbox" id="editCloud"> Использовать ИИ для этой правки · из общего лимита</label>
+                  <div id="editPlan" class="idea-plan" aria-live="polite"></div>
                   <label for="editGameIdea">Что изменить в игре?</label>
                   <p id="editOriginalIdea" class="step-text"></p>
                   <div id="draftHistory" hidden>
@@ -1834,7 +1849,7 @@
         <div class="modal-actions" id="modalActions"></div>
       </div>
       <section id="questPlayer" hidden>
-        <p id="questGoal"></p>
+        <p id="questGoal"></p><details class="idea-plan" id="planResult" hidden><summary>Проверка идеи</summary><div></div></details>
         <div class="quest-remix-bar" id="questRemixBar" hidden>
           <div class="quest-remix-row">
             <span id="questRemixCaption"></span>
@@ -2270,6 +2285,7 @@
       goToScreen(screen);
       if (screen === 'cabinet' && tab === 'create' && idea !== undefined) {
         document.getElementById('cabIdeaInput').value = idea;
+        document.getElementById('cabIdeaInput').dispatchEvent(new Event('input'));
         document.querySelector('#cabCreateForm button[type=submit]').focus({ preventScroll: true });
       }
     }
@@ -2357,6 +2373,11 @@
       if(!['game-specs','game-surprise','game-inspiration'].includes(path))return sendRequest(path,body);
       if((path==='game-specs'&&!body.current&&!body.worldId||path==='game-surprise'&&body.action!=='questions')&&shelf.drafts.length>=20)
         throw new Error('В профиле уже 20 игр. Освободи место перед созданием новой.');
+      const cloud=document.getElementById(body.current?'editCloud':'useCloud');
+      if(path==='game-specs'&&cloud.checked&&cloud.offsetWidth>0){
+        body={...body,useCloud:true};
+        cloud.checked=false;
+      }
       const bytes=new TextEncoder().encode(JSON.stringify([loadUser()?.login,path,body]));
       const digest=await crypto.subtle.digest('SHA-256',bytes);
       const key='igrolab:order:'+Array.from(new Uint8Array(digest)).join('-');
@@ -2390,6 +2411,12 @@
       if (location.protocol === 'file:') return;
       try {
         const catalog = await gameApi('games');
+        if(sharedId){
+          const item=catalog.find(g=>g.id===sharedId);
+          sharedId=null;
+          if(item)openGameModal({title:item.game.title,badge:item.nickname||item.author,gameSpec:item.game,publicationId:item.id});
+          else feedback.textContent='Этой публикации уже нет.';
+        }
         const games = catalog.filter(game => game.author !== loadUser()?.login);
         grid.replaceChildren();
         grid.hidden = !games.length;
@@ -2819,7 +2846,9 @@
         pixelArt.clear();
         feedback.textContent = 'Игра сохранена в «Моих играх».';
         feedback.className = 'studio-feedback studio-feedback--ok';
-        openGameModal(buildPreviewGame(draft));
+        const {plan,comparePlan}=await toolsPlan;
+        openGameModal({...buildPreviewGame(draft),review:comparePlan(plan(idea,null,choices.difficulty),result.game)});
+        document.getElementById('ideaPlan').replaceChildren();
         return true;
       } catch (failure) {
         feedback.textContent = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
@@ -2917,7 +2946,8 @@
         editSelect.dispatchEvent(new Event('change'));
         editFb.textContent = `Сохранена версия ${updated.version}.`;
         editFb.className = 'studio-feedback studio-feedback--ok';
-        openGameModal(buildPreviewGame(updated));
+        const {plan,comparePlan}=await toolsPlan;
+        openGameModal({...buildPreviewGame(updated),review:comparePlan(plan(nextText,draft.gameSpec),result.game)});
       } catch (failure) {
         editFb.textContent = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
       } finally {
@@ -2989,9 +3019,22 @@
     }
 
     function openGameModal(game) {
+      document.getElementById('useCloud').checked=false;
+      document.getElementById('editCloud').checked=false;
       questSession?.abort();
       returnFocus = document.activeElement;
       activeGame = game;
+      const check=document.getElementById('planResult');
+      check.hidden=true;check.open=false;
+      if(game.review?.length){
+        check.hidden=false;
+        const missed=game.review.filter(f=>!f.verified).length;
+        check.querySelector('summary').textContent=missed?'Проверка идеи · уточни '+missed+' пункт(а)':'Совпало распознанных пунктов · '+game.review.length;
+        check.querySelector('div').replaceChildren(...game.review.map(f=>{
+          const el=document.createElement('div');
+          el.textContent=(f.verified?'✓ ':'Не подтверждено · ')+f.label+' · '+f.text;return el;
+        }));
+      }
       sector = 1;
       resetZones();
       modalBadge.textContent = game.badge || 'Демо-игра';
@@ -3009,6 +3052,7 @@
         publishQuest.hidden = !game.draftId;
         publishQuest.disabled = false;
         publishFeedback.textContent = '';
+        if(game.publicationId)toolsPlan.then(m=>{if(activeGame===game)m.share(publishFeedback,game.publicationId);});
         questOriginFeedback.textContent = '';
         if (game.remixOf) {
           const originAuthor = game.remixOf.nickname || messengerUI?.displayName(game.remixOf.author) || game.remixOf.author;
@@ -3353,12 +3397,15 @@
       publishQuest.disabled = true;
       publishFeedback.textContent = 'Публикуем игру…';
       try {
-        await gameApi('games', {
+        const published=await gameApi('games', {
           game: game.gameSpec,
           author: loadUser()?.login,
           ...(remixOf ? { remixOf } : {}),
         });
-        if (activeGame === game) publishFeedback.textContent = 'Готово! Теперь другие игроки увидят твою игру.';
+        if (activeGame === game) {
+          publishFeedback.textContent = 'Готово! Теперь другие игроки увидят твою игру.';
+          (await toolsPlan).share(publishFeedback,published.id);
+        }
         renderPublishedGames();
       } catch (failure) {
         if (activeGame === game) publishFeedback.textContent = failure instanceof TypeError ?
@@ -3538,6 +3585,39 @@
     renderMyGames();
     syncUserHeader();
     setAuthMode('login');
+    const toolsPlan=import('./plan.mjs');
+    if(location.protocol!=='file:')gameApi('generator-mode').then(mode=>{
+      for(const id of ['cloudChoice','cloudEdit'])document.getElementById(id).hidden=!mode.optional;
+    }).catch(()=>{document.getElementById('cloudChoice').hidden=true;});
+    const ideaBox=document.getElementById('cabIdeaInput');
+    let timerPlan;
+    function previewIdea(){
+      for(const b of document.querySelectorAll('.young-options button'))b.setAttribute('aria-pressed',String(ideaBox.value===b.textContent));
+      clearTimeout(timerPlan);
+      timerPlan=setTimeout(async()=>{
+        const {showPlan}=await toolsPlan;
+        showPlan(document.getElementById('ideaPlan'),ideaBox.value,null,studioControls.getChoices().difficulty);
+        const draft=loadDrafts().find(d=>d.id===editSelect.value);
+        showPlan(document.getElementById('editPlan'),editTextarea.value,draft?.gameSpec);
+      },140);
+    }
+    for(const input of [ideaBox,editTextarea])input.addEventListener('input',previewIdea);
+    editSelect.addEventListener('change',previewIdea);
+    document.querySelectorAll('[data-create-difficulty]').forEach(b=>b.addEventListener('click',previewIdea));
+    const young=document.getElementById('youngMode');
+    young.onclick=()=>{
+      const active=young.getAttribute('aria-pressed')!=='true';
+      young.setAttribute('aria-pressed',String(active));
+      young.textContent=active?'Все настройки':'Простой режим · 6–9 лет';
+      document.getElementById('youngSteps').hidden=!active;
+      document.getElementById('cabCreateForm').classList.toggle('young',active);
+      if(active)document.getElementById('useCloud').checked=false;
+      if(active)document.querySelector('[data-create-difficulty="easy"]')?.click();
+    };
+    document.querySelectorAll('.young-options button').forEach(b=>b.onclick=()=>{
+      ideaBox.value=b.textContent;ideaBox.dispatchEvent(new Event('input'));
+    });
+    let sharedId=new URLSearchParams(location.search).get('play');
     initScrollReveal();
     if (location.protocol !== 'file:') {
       gameApi('session').then(async user => {

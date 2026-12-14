@@ -43,7 +43,7 @@ export async function worldUI({game,login,signal,restart,reopen,generate}){
   const next=button(bar,'Новая глава',()=>chapter(),true);
   next.hidden=true;
   let session,warning='',busy=false;
-  signal.addEventListener('abort',()=>{bar.remove();panel.remove();},{once:true});
+  signal.addEventListener('abort',()=>{window.speechSynthesis?.cancel();bar.remove();panel.remove();},{once:true});
   function update(message){
     warning=message;
     if(!session)return;
@@ -86,6 +86,17 @@ export async function worldUI({game,login,signal,restart,reopen,generate}){
     const s=session.state,n=s.npcs.guide,b=s.bond;
     const mood={happy:'радуется',grateful:'благодарна',curious:'заинтересована',excited:'в восторге',concerned:'переживает'};
     add(info,'strong','Мира '+(mood[n.mood]||'рядом')+' · Доверие '+n.trust);
+    const tip=document.getElementById('questStatus')?.textContent;
+    if(tip){
+      const prompt=s.guidance?.text||tip;
+      button(info,'Куда идти?',()=>{
+        note.textContent=prompt;
+        if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+        const voice=new SpeechSynthesisUtterance(prompt.replace(/\bE\b/g,'действие'));
+        voice.lang='ru-RU';voice.rate=.94;
+        window.speechSynthesis.cancel();window.speechSynthesis.speak(voice);
+      });
+    }
     if(s.offer&&!s.won){
       add(info,'p',s.offer.reason+' '+(s.offer.difficulty==='easy'?'Легче':s.offer.difficulty==='hard'?'Сложнее':'Обычная сложность'));
       button(info,'Да',()=>act({op:'decide',accept:true}),true);

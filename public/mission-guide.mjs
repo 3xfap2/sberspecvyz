@@ -1,5 +1,5 @@
 // The camera looks along +Z at yaw zero. Rotate the map with it.
-function miniMap(canvas,program,ground,world){
+function miniMap(canvas,program,ground,world,compact){
   const ctx=canvas.getContext('2d');
   const radius=program.radius;
   canvas.width=canvas.height=256;
@@ -7,7 +7,7 @@ function miniMap(canvas,program,ground,world){
   return (yaw,target)=>{
     const {x,z,t}=program.state;
     if(t<next)return;
-    next=t+.1;
+    next=t+(compact?.16:.1);
     const distance=Math.hypot(target.x-x,target.z-z);
     const scale=104/Math.max(14,distance);
     ctx.setTransform(1,0,0,1,128,128);
@@ -51,7 +51,7 @@ const dialogue={
   parcel:['Почтальон','Я собрал всё для трёх домов.','Кому нести?','Начни с дома на карте. После каждой доставки отмечу следующий.'],
 };
 
-export function missionGuide({program,game,controls,goal,signal,world},ground,button){
+export function missionGuide({program,game,controls,goal,signal,world,compact},ground,button){
   const stage=controls.parentElement;
   function element(tag,name,parent=stage){
     const node=document.createElement(tag);
@@ -61,7 +61,7 @@ export function missionGuide({program,game,controls,goal,signal,world},ground,bu
   const radar=element('canvas','mission-radar',map);
   radar.setAttribute('aria-label',program.match?'Мяч чёрный, ты в центре. Бей в красные ворота.':'Мини-карта. Ты в центре, цель отмечена красным.');
   const distance=element('span','mission-distance',map);
-  const draw=miniMap(radar,program,ground,world);
+  const draw=miniMap(radar,program,ground,world,compact);
   const tip=element('div','mission-tip');
   const chat=element('div','mission-chat');
   for(const panel of [tip,chat]){panel.hidden=true;panel.setAttribute('role','status');}
@@ -87,7 +87,10 @@ export function missionGuide({program,game,controls,goal,signal,world},ground,bu
     for(const node of [map,tip,chat])node.remove();
     controls.hidden=false;
   },{once:true});
+  const conversations=new Set();
   function talk([name,line,question,answer]){
+    if(conversations.has(name))line='Снова привет! '+answer;
+    conversations.add(name);
     chat.replaceChildren();
     element('b','speaker',chat).textContent=name;
     const text=element('span','speech',chat);
@@ -113,7 +116,9 @@ export function missionGuide({program,game,controls,goal,signal,world},ground,bu
     }
     if(!ready||state.t>=tipUntil)tip.hidden=true;
     if(acted&&previous&&previous!==focus){
-      const lines=game.dialogue?.[previous.id]??dialogue[previous.id.replace(/^m\d_/,'')];
+      const lines=previous.id==='m0_light'?
+        ['Мира',program.helped?'Я помню, как ты помог друзьям. Мы принесли батарею!':'Осталось зажечь огни!','Куда идти?','Найди меня на площади у красной точки и передай батарею.']:
+        game.dialogue?.[previous.id]??dialogue[previous.id.replace(/^m\d_/,'')];
       if(Array.isArray(lines))talk(lines);
       else chat.hidden=true;
     }

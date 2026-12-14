@@ -21,7 +21,38 @@ export function makeCourse(game) {
       obstacles.push({ x: (points[i].x + points[i + 1].x) / 2 + side * 3.65, z: -(i + .5) * gap });
     }
   }
-  return { race, points, width, gap, speed, obstacles, difficulty: game.difficulty, laps: circuit ? 2 : 1, length: count * gap };
+  const course={ race, points, width, gap, speed, obstacles, difficulty: game.difficulty, laps: circuit ? 2 : 1, length: count * gap };
+  return checkCourse(course);
+}
+
+// Drive the centre line or jump towards each landing with the actual collision code.
+// Only change a layout that failed at the lowest supported simulation rate.
+export function checkCourse(course){
+  function finish(){
+    const s=startCourse();
+    for(let i=0;i<4800&&!s.won&&!s.misses;i++){
+      const target=course.points[s.next];
+      const delta=s.x-(course.race?roadX(course,s.z-2):target.x);
+      stepCourse(course,s,Math.abs(delta)<.12?0:Math.sign(delta),course.race||s.z>target.z?1:0,s.y===0&&s.z<=course.points[s.next-1].z+.01,.05);
+    }
+    return s.won;
+  }
+  if(finish())return course;
+  const start=course.points[0].x;
+  for(let i=1;i<course.points.length;i++){
+    const p=course.points[i],last=course.points[i-1];
+    const maxShift=course.race?course.gap*.2:course.width*.55;
+    p.x=last.x+Math.max(-maxShift,Math.min(maxShift,p.x-last.x));
+    if(!course.race)p.z=last.z-course.gap;
+  }
+  if(course.laps>1)course.points.at(-1).x=start;
+  if(course.race)course.obstacles=course.obstacles.filter(o=>Math.abs(o.x-roadX(course,o.z))>3);
+  if(!finish()){
+    for(const point of course.points)point.x=start;
+    course.obstacles=[];
+    if(!finish())throw Error('Не удалось проложить безопасный маршрут.');
+  }
+  return course;
 }
 
 export function startCourse() {

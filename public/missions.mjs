@@ -257,6 +257,7 @@ export const stageTasks=Object.freeze({...festivalTasks,football:'полный �
 
 // Process positive and negative clauses in order, preserving unrelated tasks on edits.
 export function missionIds(text,previous=[]){
+  if(/город друзей|праздник в городе/iu.test(text)&&!previous.length)return ['bridge','delivery','cafe'];
   let keys=[...previous];
   for(const clause of text.split(/[,;.!?]|\s+(?:а |но )?(?=убери|удали|добавь|оставь|вместо|замени|без |не хочу|(?<!не )хочу )/iu)){
     const parts=clause.split(/\s+на\s+/iu);
@@ -318,7 +319,7 @@ export function buildMissions(prompt,current,difficulty='normal') {
   const keys=missionIds(prompt,savedMissions(current));
   if(keys.length>3)throw Error("До трёх заданий");
   if(!keys.length)return null;
-  const game=compose(keys,prompt,current,difficulty);
+  const game=compose(keys,prompt,current,difficulty,keys.join()==='bridge,delivery,cafe'?'city':'');
   // A timed goalkeeper can block a direct shot. Exercise an actual second shot.
   const kick=game.program.test.findIndex(step=>step.to.endsWith('_ball'));
   if(kick>=0){
@@ -326,16 +327,15 @@ export function buildMissions(prompt,current,difficulty='normal') {
     const shot=test[kick];
     test.splice(kick+1,0,{...shot,wait:1.55},{...shot,wait:1.55});
   }
-  verifyProgram(game.program);
-  return game;
+  return tested(game,keys,prompt,current,difficulty,keys.join()==='bridge,delivery,cafe'?'city':'');
 }
 
-function compose(keys,prompt,current,difficulty){
+function compose(keys,prompt,current,difficulty,finale=''){
   const world=demoWorld(prompt,current?.world);
   const theme=/сладк|конфет/iu.test(prompt)?'candy':/лун[еау]|планет|космо/iu.test(prompt)?'space':/океан|подвод/iu.test(prompt)?'ocean':current?.theme||'forest';
   const hero=(keys[0]==='clinic' && !current && !/играю за/iu.test(prompt)?'doctor':requestedHero(prompt,current))||current?.hero||missions[keys[0]][2];
   const festival=keys.length>1;
-  const story=missionStory(keys);
+  const story=finale==='city'?'Почини мост, разнеси приглашения и открой кафе. Затем вернись к Мире на площадь.':missionStory(keys);
   const title=keys.map(k=>missions[k][1]).join(' · ').slice(0,55);
   const setup=[],steps=[],rules=[];
   const speed={easy:2,normal:3,hard:4.2}[difficulty];
@@ -379,7 +379,22 @@ function compose(keys,prompt,current,difficulty){
       rules.push('if(stage>='+from+'&&stage<'+(once?from+1:steps.length)+'){'+code+'}');
     }
   }
+  if(finale){
+    const help=finale==='team';
+    setup.push('spawn("m0_mira","buddy",0,-13,2);spawn("m0_light","battery",'+(help?5:17)+',-12,1.8);');
+    const start=steps.length;
+    rules.push('if(stage=='+(start+1)+'){move("m0_light",x,z);lift("m0_light",2);}');
+    steps.push({to:'m0_light',label:help?'Друзья принесли батарею к площади. Подбери её!':'Финал! Найди батарею для праздничных огней.',effect:'',when:'near("m0_light",2)&&action',frame:'',press:true,wait:0},
+      {to:'m0_mira',label:'Отнеси батарею Мире на площадь и включи огни!',effect:'hide("m0_light");',when:'near("m0_mira",2)&&action',frame:'',press:true,wait:0});
+  }
   function show(i){
+    if(i===steps.length&&finale)return finale==='team'?'win("Огни дружбы! Вместе вы осветили весь город.");':'win("Праздник открыт! Ты вернул свет на площадь.");';
+    if(i===steps.length&&festival){
+      const endings={bridge:'По мосту пришли гости. Вы соединили два берега!',delivery:'Все приглашения вручены. Город собрался на праздник!',
+        cafe:'Праздник начался! Роботы подали последний заказ.',rescue:'Все на борту. Ракета летит домой!',
+        clinic:'Пушок здоров и снова может бегать!',detective:'Картина в музее. Дело закрыто!'};
+      if(endings[keys.at(-1)])return 'win("'+endings[keys.at(-1)]+'");';
+    }
     if(i===steps.length)return festival?'win("Праздник удался! Все друзья в сборе!");':'win("Все задания выполнены!");';
     const step=steps[i];
     return 'focus("'+step.to+'");hint("'+(i+1)+'/'+steps.length+' · '+step.label+'");';
@@ -389,16 +404,33 @@ function compose(keys,prompt,current,difficulty){
   // Split long chains to stay within the interpreter's nesting limit.
   const dispatch=stages.length<=10?stages.join('else '):
     'if(stage<10){'+stages.slice(0,10).join('else ')+'}else{'+stages.slice(10).join('else ')+'}';
-  const code='let route_'+keys.join('_')+'=0,stage=0,ready=0;function setup(){arena('+radius+');'+setup.join('')+show(0)+'}function tick(){'+rules.join('')+dispatch+'}';
+  const code='let route_'+keys.join('_')+'=0,stage=0,ready=0,festivalV2=1;function setup(){arena('+radius+');'+setup.join('')+show(0)+'}function tick(){'+rules.join('')+dispatch+'}';
   const test=steps.map(({to,press,wait})=>({to,press,wait}));
   return {title,story,hero,theme,world,
     difficulty,template:'program',mode:'quest',item:'star',mission:'collect',count:2,speed:3,obstacles:0,
     program:{v:1,code,test}};
 }
 
-export function chapterMission(spec,keys,index){
+// Retry placement locally, retaining the requested objectives and difficulty.
+function tested(game,keys,prompt,current,difficulty,finale){
+  let problem;
+  for(let i=0;i<4;i++){
+    try{verifyProgram(game.program);return game;}catch(err){problem=err;}
+    if(i<3){
+      const world={...game.world,seed:(game.world.seed+2654435761)>>>0};
+      game=compose(keys,prompt,{...current,world,hero:game.hero,theme:game.theme},difficulty,finale);
+      const shot=game.program.test.find(s=>s.to.endsWith('_ball'));
+      if(shot)game.program.test.splice(game.program.test.indexOf(shot)+1,0,{...shot,wait:1.55},{...shot,wait:1.55});
+    }
+  }
+  throw problem;
+}
+
+export function chapterMission(spec,keys,index,helped=false){
+  const finale=index===4&&spec.season==='festival'&&spec.program.code.includes('festivalV2=1')?(helped?'team':'solo'):'';
   const world={...spec.world,seed:(spec.world.seed+Math.imul(index,2654435761))>>>0,
     time:['day','day','dusk','night','day'][index]};
-  const next=compose(keys,'',{...spec,world},spec.difficulty);
+  const input={...spec,world};
+  const next=tested(compose(keys,'',input,spec.difficulty,finale),keys,'',input,spec.difficulty,finale);
   return {...next,hero:spec.hero,story:'Этап '+(index+1)+' · '+next.story.slice(0,145)};
 }

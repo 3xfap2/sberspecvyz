@@ -261,3 +261,20 @@ body:has(#screen-cabinet.is-active,#screen-messenger.is-active) .project-nav-lin
 #programEdit[hidden] {display:none;}
 #programEdit:not([hidden]) {display:grid;gap:10px;}
 #programEdit textarea {font-size:16px;}
+.idea-plan:not(:empty):not([hidden]){background:#f1eeff;border-radius:16px;padding:12px 16px;margin-block:10px;color:#211d52;line-height:1.55;overflow-wrap:anywhere}
+.idea-plan strong,.idea-plan small{display:block}
+.idea-plan summary,#publishFeedback summary{cursor:pointer;font-weight:850}
+#planResult{max-height:22dvh;overflow:auto}
+.young-options{display:flex;flex-wrap:wrap;gap:12px;margin-block:14px}
+#cabCreateForm :is(#youngMode,.young-options .btn,.idea-plan .btn){--surface:white;--edge:#dbd8fc;--fg:#342392}
+#cabCreateForm #youngMode{margin:0 0 16px;align-self:flex-start}
+#cabCreateForm .young-options .btn[aria-pressed=true]{--surface:#563be4;--edge:#3620ab;--fg:white}
+#cabCreateForm .idea-plan .btn{margin:6px 6px 4px 0}
+#cabCreateForm.young .voice-button{width:auto;padding-inline:16px}
+#cloudChoice:not([hidden]),#cloudEdit:not([hidden]){padding:10px 0;cursor:pointer}
+#cloudChoice input,#cloudEdit input{width:20px;height:20px;vertical-align:middle;accent-color:#563be4}
+#cabCreateForm.young :is(.studio-choice-group,.chips-list,.ideas-title,#cloudChoice,#surpriseMeBtn,#drawHero){display:none}
+#cabCreateForm.young :is(button,textarea){font-size:18px;min-height:54px}
+#youngSteps{margin-block:18px}
+#publishFeedback details{max-height:42dvh;overflow:auto}
+@media(max-height:500px){#planResult:not([open]){padding:3px 8px;margin:0;font-size:13px}}

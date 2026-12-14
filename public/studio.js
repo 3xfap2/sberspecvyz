@@ -26,7 +26,7 @@
   panel.querySelector('.studio-sub').textContent='Расскажи, что придумал, или выбери идею внизу.';
   panel.insertAdjacentHTML('afterbegin','<div class="fly" aria-hidden="true"><i></i><b>✦</b><b>✦</b><b>✦</b><svg viewBox="0 0 240 88"><path d="M2 49C45 10 100 74 64 77C27 80 82 8 201 43" stroke="#dfa861" stroke-width="2.7" fill="none" stroke-dasharray="6 7" stroke-linecap="round"/></svg></div>');
   const form=$('#cabCreateForm'), examples=form.querySelector('.chips-list'), prompt=form.querySelector('.prompt-shell');
-  const label=form.querySelector('label');
+  const label=form.querySelector('label[for="cabIdeaInput"]');
   label.textContent='Твоя идея';
   label.className='prompt-label';
   prompt.prepend(label);
@@ -43,10 +43,11 @@
   document.addEventListener('click',()=>queueMicrotask(update));
   update();
   form.prepend(prompt);
-  prompt.after($('#cabVoiceStatus'));
+  form.prepend($('#youngMode'),$('#youngSteps'));
+  prompt.after($('#cabVoiceStatus'),$('#ideaPlan'),$('#cloudChoice'));
   form.append(examples);
   examples.insertAdjacentHTML('beforebegin','<h2 class="ideas-title">Идеи для старта</h2>');
-  const art=['fire-fox','cover-survival','cover-snow','cover-race','crab-castle','cover-puzzle','cover-race','cover-islands','cover-snow','cover-islands','cover-snow','cover-puzzle','cover-islands'];
+  const art=['fire-fox','cover-survival','cover-snow','cover-race','crab-castle','cover-puzzle','cover-race','cover-islands','cover-snow','cover-islands','cover-snow','cover-puzzle','cover-race','cover-islands'];
   examples.querySelectorAll('button').forEach((el,i)=>{
     el.style.setProperty('--example','url(assets/'+art[i]+'.webp)');
     const icon=document.createElement('i');

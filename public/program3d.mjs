@@ -236,6 +236,18 @@ export function programScene(ctx) {
   });
   signal.addEventListener('abort',()=>{delete status.dataset.direction;},{once:true});
   const decks=[...objects.values()].filter(o=>o.model==='beam'&&/^m[0-2]_beam[0-2]$/.test(o.id));
+  // Light the square only after the battery has reached Mira.
+  const square=objects.get('m0_mira');
+  const lamps=[];
+  if(square&&objects.has('m0_light')){
+    const count=compact?6:12;
+    for(let i=0;i<count;i++){
+      const angle=i*2*Math.PI/count;
+      const lamp=ring(.8,.16,square.x+Math.cos(angle)*4,1.8,square.z+Math.sin(angle)*4,i%2?'#ffcd48':'#54ffe4');
+      lamp.rotation.x=Math.PI/2;
+      lamp.setEnabled(false);lamps.push(lamp);
+    }
+  }
   const pointer=ring(3,.145,0,.06,0,'#13baab');
   const button=document.createElement('button');
   button.className='btn btn--accent jump-expedition';
@@ -300,6 +312,10 @@ export function programScene(ctx) {
       if(!world)press=false;
     }
     if(index!==program.index)return;
+    if(program.ended==='win')for(const [i,lamp] of lamps.entries()){
+      lamp.setEnabled(true);
+      if(!low&&!reduced)lamp.position.y=2+Math.sin(time*2+i)*.45;
+    }
     if(environment){environment.update(time,low);guide(yaw,previous,acted);}
     if(shadows)scene.shadowsEnabled=!low;
     const taxi=objects.get('m0_taxi')||objects.get('m1_taxi')||objects.get('m2_taxi');
@@ -315,7 +331,7 @@ export function programScene(ctx) {
       if(!low&&!reduced)animate?.(time);
       root.position.set(o.x,o.y+base,o.z);
       const dx=state.x-o.x,dz=state.z-o.z;
-      const facing=responsive && dx*dx+dz*dz<18 && (program.focus===o || game.dialogue?.[o.id] || /_(postman|guest\d*)$/.test(o.id));
+      const facing=responsive && dx*dx+dz*dz<(program.helped?36:18) && (program.focus===o || game.dialogue?.[o.id] || /_(postman|mira|guest\d*)$/.test(o.id));
       const angle=facing?Math.atan2(dx,dz):o.angle;
       const diff=angle-root.rotation.y;
       root.rotation.y=responsive&&started&&!reduced
@@ -364,9 +380,10 @@ export function programScene(ctx) {
     }
     alternate.hidden=!program.fork;
     if(program.fork){
-      const clinic=program.fork[0]==='garden';
-      alternate.textContent=clinic?'Вырастить корм':'Зажечь фонари';
-      button.textContent=clinic?'В питомник':'В лабиринт';
+      const clinic=program.fork[0]==='garden'&&program.fork[1]==='pets';
+      const detective=program.fork[0]==='lantern'&&program.fork[1]==='maze';
+      alternate.textContent=!clinic&&!detective?'Помочь друзьям':clinic?'Вырастить корм':'Зажечь фонари';
+      button.textContent=!clinic&&!detective?'Идти самому':clinic?'В питомник':'В лабиринт';
     }else if(program.waiting)button.textContent='Дальше →';
     if(program.ended){
       status.dataset.won=String(program.ended==='win');

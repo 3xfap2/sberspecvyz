@@ -144,6 +144,8 @@ export async function paidFetch(fetcher,url,options,stage){
     const input=Buffer.byteLength(options.body)+2048;
     if(model!==pricedModel||input>100000||!Number.isInteger(output)||output<1||output>6000)throw denied('Не удалось подтвердить цену запроса.');
     seq=ctx.book.hold(ctx.op,stage,model,input*2100+output*8400);
+    // Persist the full reservation before any byte leaves for the provider.
+    await ctx.book.checkpoint?.();
   }catch(error){
     ctx.blocked=error.billing?error.message:unavailable;
     throw error;
