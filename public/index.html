@@ -1534,6 +1534,7 @@
                     <button class="prompt-chip" type="button" data-example="Город друзей. Построй мост, работай курьером и открой кафе">Город друзей</button>
                     <button class="prompt-chip" type="button" data-example="В лесу панда играет в футбол, строит мост и идёт в питомник">Три приключения</button>
                   </div>
+                  <details id="studioTasks"></details>
                   <details id="drawHero">
                     <summary>Нарисовать своего героя</summary>
                     <p>Закрась клетки. Игролаб превратит рисунок в объёмного героя для твоего черновика. В публикации останется обычный герой.</p>
@@ -1559,7 +1560,7 @@
                   <div class="cloud-mode" id="cloudChoice" hidden>
                     <label for="useCloud">Использовать ИИ<input type="checkbox" id="useCloud" aria-describedby="cloudChoiceInfo"></label>
                     <div id="cloudChoiceInfo">
-                      <p><b>Без ИИ</b> Игролаб быстро соберёт игру из готовых заданий.</p>
+                      <p><b>Без ИИ</b> Игролаб соберёт игру из готовых заданий. В каталоге их 84. Выбери до трёх или опиши идею своими словами.</p>
                       <p><b>С ИИ</b> Игролаб напишет код под твои правила. Например, мост появится, когда ты зажжёшь все фонари.</p>
                       <small>Запрос к ИИ тратит 1 попытку из общего лимита.</small>
                     </div>
@@ -3604,6 +3605,7 @@
       for(const id of ['cloudChoice','cloudEdit'])document.getElementById(id).hidden=!mode.optional;
     }).catch(()=>{document.getElementById('cloudChoice').hidden=true;});
     const ideaBox=document.getElementById('cabIdeaInput');
+    if(location.protocol!=='file:')import('./task-catalog.mjs').then(({mountCatalog})=>mountCatalog(document.getElementById('studioTasks'),ideaBox));
     let timerPlan;
     function previewIdea(){
       for(const b of document.querySelectorAll('.young-options button'))b.setAttribute('aria-pressed',String(ideaBox.value===b.textContent));

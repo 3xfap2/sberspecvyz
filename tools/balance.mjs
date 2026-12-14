@@ -1,7 +1,8 @@
 import { buildMissions, stageTasks, savedMissions } from '../public/missions.mjs';
 import { verifyProgram } from '../public/game-program.mjs';
 
-const ideas = ['Футбол','Курьер','Пиццерия','Построй мост','Пройди лабиринт','Вырасти тыкву','Питомник','Кафе','Почини маяк','Парковка','Погоня','Построй город','Мелодия','Спаси яйца от лавы','Отведи друзей к ракете','Аквариум','Обменяй ракушки','Зажги фонари','Почини солнечные панели','Светофоры','Детектив','Ветеринар'];
+import {taskLabels} from '../public/task-catalog.mjs';
+const ideas = Object.values(taskLabels);
 const profiles = [0,5,12];
 for (const difficulty of ['easy','normal','hard']) {
   const unique = new Set();

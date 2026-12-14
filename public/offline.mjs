@@ -2,11 +2,11 @@ import { suitableText } from './child-text.mjs';
 import {prepareSeason} from './season.mjs';
 import { buildMissions, missionIds, missionStory } from './missions.mjs';
 import { playGame } from './play3d.mjs';
+import {mountCatalog} from './task-catalog.mjs';
 
 const $=id=>document.getElementById(id);
 const input=document.querySelector('textarea');
 const historyKey='igrolab-local-recent-v1';
-const options=['Футбол','Курьер','Пиццерия','Построй мост','Пройди лабиринт','Вырасти тыкву','Питомник','Кафе','Почини маяк','Парковка','Погоня','Построй город','Мелодия','Спаси яйца от лавы','Отведи друзей к ракете','Аквариум','Обменяй ракушки','Зажги фонари','Почини солнечные панели','Светофоры'];
 async function loadRecent(){
   let list;
   try { list=JSON.parse(await deviceStore.get(historyKey)||'[]'); }
@@ -50,20 +50,9 @@ function display(){
   const keys=missionIds(input.value);
   $('story').hidden=keys.length<2||keys.length>3;
   $('story').textContent=$('story').hidden?'':missionStory(keys);
-  for(const btn of $('options').children)btn.setAttribute('aria-pressed',String(keys.includes(missionIds(btn.textContent)[0])));
 }
-for(const label of options)button('options',label,()=>{
-  const parts=input.value.split(' · ').filter(Boolean);
-  if(parts.includes(label))parts.splice(parts.indexOf(label),1);
-  else if(missionIds(input.value).includes(missionIds(label)[0])){
-    $('feedback').textContent='Это задание уже есть в твоём описании. Измени его в поле сверху.';return;
-  }
-  else if(missionIds(input.value).length<3)parts.push(label);
-  else{$('feedback').textContent='Выбрано три задания. Сними одно, чтобы добавить новое.';return;}
-  if(parts.join(' · ').length>input.maxLength){$('feedback').textContent='Сократи описание до 300 символов.';return;}
-  input.value=parts.join(' · ');$('feedback').textContent='';display();
-});
-input.addEventListener('input',display);
+mountCatalog($('offlineTasks'),input,$('options'));
+input.addEventListener('input',()=>{$('feedback').textContent='';display();});
 function stop(){
   session?.abort();session=null;
   $('game').hidden=true;document.querySelector('main').hidden=false;
@@ -72,6 +61,7 @@ async function start(entry){
   const {text,difficulty}=entry;
   if(!suitableText(text,300)){ $('feedback').textContent='Опиши игру без грубых слов, опасных тем и личных данных.';return; }
   input.value=text;$('difficulty').value=difficulty;
+  input.dispatchEvent(new Event('input'));
   $('feedback').textContent='';
   if(missionIds(text).length>3){$('feedback').textContent='Оставь до трёх заданий для одной игры.';return;}
   let game;

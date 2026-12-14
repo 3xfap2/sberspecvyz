@@ -61,6 +61,14 @@ export async function tour(ctx){
   assert.equal(await evaluate(field+'.value'),labels.slice(0,3).join(' · '));
   assert.match(await evaluate('feedback.textContent'),/три задания/);
   await reset();
+  await press('#offlineTasks summary');
+  assert.equal(await evaluate('document.querySelectorAll(".task-list button").length'),84);
+  await evaluate('const searchBox=document.querySelector(".task-filters input");searchBox.value="боулинг";searchBox.dispatchEvent(new Event("input"));void 0');
+  await press('.task-list button:not([hidden])');
+  assert.equal(await evaluate(field+'.value'),'Боулинг');
+  await press('.task-list button:not([hidden])');
+  assert.equal(await evaluate(field+'.value'),'');
+  await press('#offlineTasks summary');
   const scene='BABYLON.EngineStore.LastCreatedScene';
   const hero=scene+'.getTransformNodeByName("hero")';
   const ready='document.querySelector(".jump-expedition") && questStatus.textContent.length>2 && !questStatus.textContent.includes("Готовим")';

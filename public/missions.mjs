@@ -2,6 +2,7 @@ import { requestedHero } from './hero-choice.mjs';
 import { demoWorld } from './procedural.mjs';
 import { verifyProgram } from './game-program.mjs';
 import { sample } from './expedition.mjs';
+import { adventures } from './adventures.mjs';
 
 // Each mission adds objects, rules and a test path to the same bounded game program.
 // Object positions are local to the district. No user text is emitted as code.
@@ -75,9 +76,9 @@ const missions = {
   }],
   lighthouse: [/маяк.{0,10}гас|чин.{0,12}маяк|подзаря/iu,'Маяк в тумане','captain',m=>{
     m.add('charge','battery',-7,1,1.6);m.add('tower','building_tower_A_blue',8,12,6);
-    m.add('light','lamp',8,12,2,true);
+    m.add('beacon','lamp',8,12,2,true);
     m.visit('charge','Заряди батарею на станции.','hide("charge");');
-    m.visit('tower','Почини маяк у берега.','show("light");lift("light",5);',true,3);
+    m.visit('tower','Почини маяк у берега.','show("beacon");lift("beacon",5);',true,3);
   }],
   town: [/постро.{0,12}город|аренд|засели/iu,'Город мастеров','builder',m=>{
     for(let i=1;i<=3;i++){
@@ -253,13 +254,17 @@ const missions = {
   }],
 };
 
+for(const [id,{label,pattern,hero,goal,build}] of Object.entries(adventures)){
+  missions[id]=[pattern,label,hero,build];
+  festivalTasks[id]=goal;
+}
 export const stageTasks=Object.freeze({...festivalTasks,football:'полный матч 3 на 3 с напарником и соперниками, два тайма по 60 секунд'});
 
 // Process positive and negative clauses in order, preserving unrelated tasks on edits.
 export function missionIds(text,previous=[]){
   if(/город друзей|праздник в городе/iu.test(text)&&!previous.length)return ['bridge','delivery','cafe'];
   let keys=[...previous];
-  for(const clause of text.split(/[,;.!?]|\s+(?:а |но )?(?=убери|удали|добавь|оставь|вместо|замени|без |не хочу|(?<!не )хочу )/iu)){
+  for(const clause of text.split(/[,;.!?·]|\s+(?:а |но )?(?=убери|удали|добавь|оставь|вместо|замени|без |не хочу|(?<!не )хочу )/iu)){
     const parts=clause.split(/\s+на\s+/iu);
     const replace=/замени|поменяй/iu.test(clause)&&parts.length>1;
     for(const [index,part] of (replace?parts:[clause]).entries()){
@@ -308,7 +313,7 @@ export function savedMissions(game) {
 }
 
 export function missionStory(keys){
-  if(keys.length===1)return openings[keys[0]];
+  if(keys.length===1)return openings[keys[0]]??adventures[keys[0]].story;
   const tasks=keys.map(key=>festivalTasks[key]);
   if(keys[0]!=='football' && keys.includes('football'))tasks[keys.indexOf('football')]='забей гол за команду';
   return 'Сегодня праздник друзей! '+tasks[0][0].toUpperCase()+tasks[0].slice(1)+

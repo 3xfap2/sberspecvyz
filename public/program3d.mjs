@@ -185,6 +185,32 @@ export function programScene(ctx) {
         for(let i=1;i<=5;i++)box(1,.009,.01,0,i*.11,.13,'#eeeeff',root);
       }
       box(1,.05,.07,0,.7,0,paint,root);
+    }else if(kind==='box'&&/^m\d_pin\d\d$/.test(o.id)){
+      cylinder(.45,.72,0,.36,0,'#fffdf3',.17,root);
+      cylinder(.19,.13,0,.72,0,'#d72d52',.19,root);
+      ball(.27,0,.88,0,'#fffdf3',root);
+    }else if(kind==='ball'&&/^m\d_orb\d$/.test(o.id)){
+      const lane=objects.has(o.id.replace('orb','pin')+'1');
+      ball(.94,0,.5,0,lane?'#5530c9':'#fffdf3',root);
+      if(lane){
+        for(const [x,y,z] of [[-.12,.85,-.29],[.12,.85,-.29],[0,.69,-.41]])ball(.13,x,y,z,'#1c1549',root);
+        box(4.6,.06,15,o.x,.02,o.z+6,'#edb75c');
+        for(const side of [-1,1])box(.25,.15,15,o.x+side*2.35,.07,o.z+6,'#57437d');
+        for(const offset of [2,6,10])box(.16,.02,.68,o.x,.056,o.z+offset,'#fff5cd');
+      }
+    }else if(kind==='ball'&&/^m\d_shot\d$/.test(o.id)){
+      ball(.94,0,.5,0,'#ff762b',root);
+      ring(.94,.035,0,.5,0,'#502f38',root);
+      ring(.94,.035,0,.5,0,'#502f38',root).rotation.x=Math.PI/2;
+    }else if(kind==='ring'&&/^m\d_rim\d$/.test(o.id)){
+      ring(.9,.066,0,.1,0,'#ff6624',root);
+      box(1.25,.78,.05,0,.35,.5,'#fff8df',root);
+      box(.07,1.4,.07,0,-.32,.56,'#465187',root);
+    }else if(kind==='ball'&&/^m\d_fruit\d?$/.test(o.id)){
+      ball(.88,0,.44,0,'#ec3644',root);
+      ball(.32,.13,.9,0,'#57b234',root).scaling.y=.45;
+    }else if(kind==='ball'&&/^m\d_float\d$/.test(o.id)){
+      ring(.71,.27,0,.22,0,'#ff5628',root);
     }else if(kind==='ball'){
       ball(.94,0,.5,0,'#fffdf3',root);
       for(const [x,y,z] of [[0,.435,0],[.4,0,0],[-.4,0,0],[0,0,-.4],[0,0,.4]]){

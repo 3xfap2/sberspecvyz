@@ -8,10 +8,51 @@ import {app} from '../server.mjs';
 import {connectStorage,deployment} from '../persistent.mjs';
 import {ledger,paidScope,bindPayment,paidFetch} from '../payments.mjs';
 import {plan,comparePlan} from '../public/plan.mjs';
-import {prepareSeason,createRun} from '../public/season.mjs';
-import {buildMissions} from '../public/missions.mjs';
+import {prepareSeason,createRun,routeFor} from '../public/season.mjs';
+import {buildMissions,chapterMission,missionIds,savedMissions,stageTasks} from '../public/missions.mjs';
+import {taskLabels} from '../public/task-catalog.mjs';
+import {adventures,districts} from '../public/adventures.mjs';
+import {parseGame,suitableText} from '../game-spec.mjs';
 import {makeCourse,checkCourse} from '../public/course.mjs';
-import {walkTo} from '../public/game-program.mjs';
+import {walkTo,verifyProgram} from '../public/game-program.mjs';
+
+test('Все 84 кнопки каталога однозначно выбирают задание в своей теме',()=>{
+  const keys=districts.flatMap(([,ids])=>ids.split(' ')).sort();
+  assert.equal(keys.length,84);
+  assert.deepEqual(keys,Object.keys(stageTasks).sort());
+  assert.deepEqual(keys,Object.keys(taskLabels).sort());
+  for(const key of keys)assert.deepEqual(missionIds(taskLabels[key]),[key]);
+});
+
+test('Новые задания проходят проверку сервера и маршрут из пяти этапов',()=>{
+  for(const [id,{label}] of Object.entries(adventures)){
+    const game=prepareSeason(buildMissions(label,null,'normal'));
+    assert.deepEqual(savedMissions(game),[id]);
+    assert.ok(parseGame(game),id);
+    const route=routeFor(game);
+    assert.equal(route.length,5,id);
+    for(const [i,tasks] of route.entries()){
+      const chapter=i?chapterMission(game,tasks,i):game;
+      verifyProgram(chapter.program,suitableText,5);
+    }
+  }
+});
+
+test('Лампы маяка и лагеря не конфликтуют с батареей в финале',()=>{
+  for(const key of ['camp','lighthouse']){
+    const game=prepareSeason(buildMissions('Курьер · '+taskLabels[key]+' · Аквариум',null,'hard'));
+    for(const helped of [false,true])verifyProgram(chapterMission(game,routeFor(game)[4],4,helped).program);
+  }
+});
+
+test('Задания разных тем сохраняют порядок и допускают замену одного из трёх',()=>{
+  const keys=['bowling','orchard','rover'];
+  const game=buildMissions(keys.map(id=>taskLabels[id]).join(' · '),null,'hard');
+  assert.deepEqual(savedMissions(game),keys);
+  const edit=buildMissions('Убери боулинг, добавь детектив',game,'hard');
+  assert.deepEqual(savedMissions(edit),['orchard','rover','detective']);
+  verifyProgram(edit.program,suitableText,12);
+});
 
 test('План показывает отсутствующую цель и прогноз смены героя',()=>{
   const text='Панда строит мост ночью';

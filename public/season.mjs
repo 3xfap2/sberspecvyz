@@ -2,6 +2,7 @@ import {createProgram} from './game-program.mjs';
 import {worldSchema} from './procedural.mjs';
 import {stageTasks,savedMissions,chapterMission} from './missions.mjs';
 import {football} from './match.mjs';
+import {districts} from './adventures.mjs';
 
 // Each row supplies the supporting activities for a story about the requested one.
 const stories={
@@ -14,6 +15,9 @@ const stories={
   lantern:'solar maze melody town',pets:'garden chase bridge town',solar:'rescue lighthouse lantern bridge',
   traffic:'parking town bridge delivery'
 };
+for(const [,tasks,route] of districts){
+  for(const key of tasks.split(' '))stories[key]??=route;
+}
 // Only catalogue keys and validated narrative text may reach the scene builder.
 export function parseStages(raw,allowedText){
   if(!Array.isArray(raw)||raw.length<1||raw.length>4)throw Error('После своей программы добавь от 1 до 4 этапов');
