@@ -1556,7 +1556,14 @@
                       <button type="submit" class="btn btn--accent" id="cabCreateSubmit">Создать игру <span class="btn-arrow">→</span></button>
                     </div>
                   </div>
-                  <label id="cloudChoice" hidden><input type="checkbox" id="useCloud"> Использовать ИИ для этой игры · из общего лимита</label>
+                  <div class="cloud-mode" id="cloudChoice" hidden>
+                    <label for="useCloud">Использовать ИИ<input type="checkbox" id="useCloud" aria-describedby="cloudChoiceInfo"></label>
+                    <div id="cloudChoiceInfo">
+                      <p><b>Без ИИ</b> Игролаб быстро соберёт игру из готовых заданий.</p>
+                      <p><b>С ИИ</b> Игролаб напишет код под твои правила. Например, мост появится, когда ты зажжёшь все фонари.</p>
+                      <small>Запрос к ИИ тратит 1 попытку из общего лимита.</small>
+                    </div>
+                  </div>
                   <div id="ideaPlan" class="idea-plan" aria-live="polite"></div>
                   <p class="voice-status" id="cabVoiceStatus" role="status"></p>
                   <div class="gen-bar" id="cabGenBar" aria-live="polite">
@@ -1592,7 +1599,14 @@
                   <select id="editGameSelect" class="text-input"></select>
                 </div>
                 <div class="field">
-                  <label id="cloudEdit" hidden><input type="checkbox" id="editCloud"> Использовать ИИ для этой правки · из общего лимита</label>
+                  <div class="cloud-mode" id="cloudEdit" hidden>
+                    <label for="editCloud">Использовать ИИ<input type="checkbox" id="editCloud" aria-describedby="cloudEditInfo"></label>
+                    <div id="cloudEditInfo">
+                      <p><b>Без ИИ</b> можно менять настройки игры, например героя или время суток.</p>
+                      <p><b>С ИИ</b> можно изменить сами правила. Например, теперь каждый зажжённый фонарь будет открывать часть моста.</p>
+                      <small>Запрос к ИИ тратит 1 попытку из общего лимита.</small>
+                    </div>
+                  </div>
                   <div id="editPlan" class="idea-plan" aria-live="polite"></div>
                   <label for="editGameIdea">Что изменить в игре?</label>
                   <p id="editOriginalIdea" class="step-text"></p>

@@ -271,8 +271,20 @@ body:has(#screen-cabinet.is-active,#screen-messenger.is-active) .project-nav-lin
 #cabCreateForm .young-options .btn[aria-pressed=true]{--surface:#563be4;--edge:#3620ab;--fg:white}
 #cabCreateForm .idea-plan .btn{margin:6px 6px 4px 0}
 #cabCreateForm.young .voice-button{width:auto;padding-inline:16px}
-#cloudChoice:not([hidden]),#cloudEdit:not([hidden]){padding:10px 0;cursor:pointer}
-#cloudChoice input,#cloudEdit input{width:20px;height:20px;vertical-align:middle;accent-color:#563be4}
+.cloud-mode{margin-block:16px 4px;padding:0 18px 14px;border:2px solid #dfdff2;border-radius:20px;background:white;color:#444d6c;font:700 15px/1.45 Nunito}
+.cloud-mode:has(input:checked){border-color:#8068f0;background:#f6f4ff}
+.cloud-mode label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding-block:9px;margin:0;cursor:pointer;color:#192346;font:900 17px/1.25 Nunito}
+.cloud-mode input{appearance:none;flex:none;width:44px;height:26px;margin:0;padding:3px;border:0;border-radius:20px;background:#737b96;cursor:pointer}
+.cloud-mode input::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:white}
+.cloud-mode input:checked{background:#563be4}
+.cloud-mode input:checked::before{transform:translateX(18px)}
+.cloud-mode input:focus-visible{outline:3px solid #563be4;outline-offset:3px}
+.cloud-mode p{margin:0 0 4px;text-wrap:pretty}
+.cloud-mode b{font-weight:900;color:#273155}
+.cloud-mode p+p b,.cloud-mode:has(input:checked) small{color:#5034ce}
+.cloud-mode small{display:block;margin-top:8px;font-size:14px;font-weight:800}
+@media(prefers-reduced-motion:no-preference){.cloud-mode input::before{transition:transform .16s ease}}
+@media(forced-colors:active){.cloud-mode input{appearance:auto}.cloud-mode input::before{display:none}}
 #cabCreateForm.young :is(.studio-choice-group,.chips-list,.ideas-title,#cloudChoice,#surpriseMeBtn,#drawHero){display:none}
 #cabCreateForm.young :is(button,textarea){font-size:18px;min-height:54px}
 #youngSteps{margin-block:18px}
