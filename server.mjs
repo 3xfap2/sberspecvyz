@@ -92,6 +92,8 @@ export function app({
   if(freeDemo){key='';router=null;imageKey='';stt=null;}
   const configuredKey=key;
   const shelf = draftStore(resolve(dirname(catalogPath),'world-v4.sqlite'));
+  // The first registration checkpoints the world database before any game is opened.
+  if(store)shelf.open();
   const attempts = new Map();
   const auth = createAuth({ accountPath });
   const roblox = cacheRobloxLookup(redisUrl, lookupRoblox);

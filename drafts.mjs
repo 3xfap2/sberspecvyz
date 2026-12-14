@@ -75,7 +75,7 @@ export function draftStore(path) {
       :db.prepare('UPDATE shelves SET rev=rev+1,data=? WHERE owner=? AND rev=?').run(data,owner,rev);
     return result.changes?200:409;
   }
-  return {read,save,close:()=>db?.close()};
+  return {open,read,save,close:()=>db?.close()};
 }
 
 // Executed inside the world's SQLite savepoint. Both writes commit or both roll back.

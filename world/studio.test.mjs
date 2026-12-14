@@ -4,6 +4,7 @@ import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import {app} from '../server.mjs';
 import {connectStorage,deployment} from '../persistent.mjs';
 import {ledger,paidScope,bindPayment,paidFetch} from '../payments.mjs';
 import {plan,comparePlan} from '../public/plan.mjs';
@@ -91,6 +92,29 @@ test('Восстановление мира и расходов, конфлик�
   raw=null;
   await assert.rejects(charge());
   await assert.rejects(connect());
+});
+
+test('Регистрация до первой игры сохраняется в новом хранилище после перезапуска',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'igro-register-'));
+  t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:5}));
+  let raw;
+  const redis={get:async()=>raw,set:async(k,v)=>{raw=v;return 'OK';},destroy(){},
+    eval:async(_,opts)=>{if(raw!==opts.arguments[0])return 0;raw=opts.arguments[1];return 1;}};
+  ledger(dir).status();
+  await connectStorage(env,dir,'budget',redis);
+  const password=crypto.randomUUID();
+  for(const action of ['register','login']){
+    const store=await connectStorage(env,dir,false,redis);
+    const server=app({store,freeDemo:true,redisUrl:'',secureCookies:false,catalogPath:join(store.folder,'published-games.json')});
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    try{
+      const origin='http://127.0.0.1:'+server.address().port;
+      const response=await fetch(origin+'/api/v1/session',{method:'POST',headers:{origin,'content-type':'application/json'},
+        body:JSON.stringify({action,login:'EarlyPlayer',password})});
+      assert.equal(response.status,action==='register'?201:200,await response.text());
+      assert.ok(response.headers.has('set-cookie'));
+    }finally{await new Promise(resolve=>server.close(resolve));}
+  }
 });
 
 test('Отдельный Redis сохраняет зашифрованный снимок между двумя запусками',{skip:!process.env.IGROLAB_TEST_STORE},async t=>{
