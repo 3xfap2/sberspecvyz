@@ -41,17 +41,19 @@ function networkFailure(error, signal) {
 }
 
 export async function chat({ key, model, instructions, input, name, schema, fetcher, router }) {
+  const longGame = router.proxyApi && ['igrolab_code','igrolab_review'].includes(name);
   const flash=router.proxyApi && model===deepSeekModel;
   if(flash)instructions+='\nВерни только JSON по схеме: '+JSON.stringify(schema);
   const body = JSON.stringify({
-    [flash?'max_tokens':'max_completion_tokens']:name==='igrolab_code'?(router.proxyApi&&Buffer.byteLength(JSON.stringify(input))>6000?4800:6000):name==='igrolab_review'?1300:2000,
+    ...(flash ? {reasoning_effort:'none'} : {}),
+    ...(longGame ? {} : flash ? {max_tokens:2000} : {max_completion_tokens:name==='igrolab_code'?6000:name==='igrolab_review'?1300:2000}),
     model, messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify(input) }],
     response_format: flash ? {type:'json_object'} : { type: 'json_schema', json_schema: { name, strict: true, schema } },
     ...(router.direct ? {store:false} : router.proxyApi ? {} : {provider: { require_parameters:true }}),
   });
   const endpoint = router.proxyApi ? 'https://api.proxyapi.ru/v1/chat/completions'
     : router.direct ? 'https://api.openai.com/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
-  const longGame = router.proxyApi && ['igrolab_code','igrolab_review'].includes(name);
+
   const signal = longGame ? undefined : AbortSignal.timeout(router.timeout);
   for (let attempt = 0; ; attempt++) {
     let response;
@@ -78,6 +80,9 @@ export async function chat({ key, model, instructions, input, name, schema, fetc
         throw networkFailure(error, signal);
       }
       const choice = result.choices?.[0];
+      if(longGame && choice?.finish_reason==='length'){
+        throw new GenerationError('Провайдер исчерпал лимит длины ответа. Попробуй оставить одну главную задачу. Автоматического повтора не будет.');
+      }
       if (choice?.finish_reason !== 'stop' || choice.message?.refusal) return null;
       try { return JSON.parse(choice.message.content); } catch { return null; }
     }

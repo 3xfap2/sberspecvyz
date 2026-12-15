@@ -6,6 +6,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const active=new AsyncLocalStorage();
+// Estimates for accounting only. The provider may bill more than the hold.
+export function estimateOutput(model,stage,bytes){
+  const flash=model===deepSeekModel;
+  if(stage==='igrolab_code')return flash?12288:bytes>6000?4800:6000;
+  if(stage==='igrolab_review')return flash?2048:1300;
+  return 2000;
+}
 export const deepSeekModel='deepseek/deepseek-v4.1-flash';
 // Millionths of a ruble per token. Flash rates rounded up for reservations.
 const rates=new Map([
@@ -190,13 +197,13 @@ export async function paidFetch(fetcher,url,options,stage){
   let seq;
   try{
     if(!ctx.op||url!=='https://api.proxyapi.ru/v1/chat/completions')throw denied('Нет проверенного тарифа для этой услуги.');
-    const {model,max_completion_tokens,max_tokens}=JSON.parse(options.body);
-    const output=model===deepSeekModel?max_tokens:max_completion_tokens;
+    const {model,messages}=JSON.parse(options.body);
+    const output=estimateOutput(model,stage,Buffer.byteLength(messages?.[1]?.content??''));
     const input=Buffer.byteLength(options.body)+2048;
     const rate=rates.get(model);
-    if(!rate||input>100000||!Number.isInteger(output)||output<1||output>6000)throw denied('Не удалось подтвердить цену запроса.');
+    if(!rate||input>100000)throw denied('Не удалось подтвердить цену запроса.');
     seq=ctx.book.hold(ctx.op,stage,model,input*rate.input+output*rate.output);
-    // Persist the full reservation before any byte leaves for the provider.
+    // Persist the estimated reservation before any byte leaves for the provider.
     await ctx.book.checkpoint?.();
   }catch(error){
     ctx.blocked=error.billing?error.message:unavailable;

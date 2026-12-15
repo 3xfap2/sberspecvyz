@@ -1708,7 +1708,10 @@ test('DeepSeek через ProxyAPI проверяет игру одним клю
   const calls=[];
   const {req,book}=await paidFixture(t,async(url,options)=>{
     const data=JSON.parse(options.body);
-    calls.push(data.max_tokens);
+    calls.push(data.model);
+    assert.ok(!('max_tokens' in data || 'max_completion_tokens' in data));
+    assert.equal(options.signal,undefined);
+    assert.equal(data.reasoning_effort,'none');
     assert.equal(url,'https://api.proxyapi.ru/v1/chat/completions');
     assert.equal(options.headers.authorization,'Bearer mock');
     assert.equal(data.model,config.model);
@@ -1717,10 +1720,24 @@ test('DeepSeek через ProxyAPI проверяет игру одним клю
     return reply88(0.1);
   },config);
   assert.equal((await req('game-specs',idea88)).status,200);
-  assert.deepEqual(calls,[6000,1300]);
+  assert.deepEqual(calls,[config.model,config.model]);
   assert.equal(book.status().spent,200000);
-  assert.ok(book.journal().every(x=>x.tariff.includes('deepseek')&&x.reserved<1000000));
+  assert.ok(book.journal().every(x=>x.tariff.includes('deepseek')&&x.reserved<1500000));
   assert.equal(providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock'}).model,'openai/gpt-6.3-astra');
+});
+
+test('DeepSeek: длинное описание не сокращает ответ, обрыв по токенам не запускает повтор',async()=>{
+  const {chat}=await import('./providers.mjs');
+  const config=providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock',LLM_MODEL:'deepseek/deepseek-v4.1-flash'});
+  let calls=0;
+  await assert.rejects(chat({...config,name:'igrolab_code',instructions:'test',schema:{},input:{prompt:'я'.repeat(3200)},fetcher:async(url,options)=>{
+    calls++;
+    const body=JSON.parse(options.body);
+    assert.ok(!('max_tokens' in body || 'max_completion_tokens' in body));
+    assert.equal(body.reasoning_effort,'none');
+    return Response.json({choices:[{finish_reason:'length',message:{content:''}}]});
+  }}),/лимит длины ответа/);
+  assert.equal(calls,1);
 });
 
 test('Медленный матч: ждём оба этапа без таймера и получаем один результат после переподключения',async t=>{
@@ -1729,6 +1746,8 @@ test('Медленный матч: ждём оба этапа без тайме�
   const gate=Promise.withResolvers();
   t.after(()=>gate.resolve());
   const {req,book}=await paidFixture(t,async(url,options)=>{
+    const requestBody=JSON.parse(options.body);
+    assert.ok(!('max_tokens' in requestBody || 'max_completion_tokens' in requestBody));
     signals.push(options.signal);
     await gate.promise;
     return reply88(5);
