@@ -1690,6 +1690,38 @@ test('Резерв рублей общий. После двух операций
   assert.equal(count,4);
   assert.equal(ledger(dir).remaining('ТестовыйИгрок'),2);
 });
+test('Медленный матч: ждём оба этапа без таймера и получаем один результат после переподключения',async t=>{
+  const body={prompt:'Хочу играть в баскетбол 3 против 3, против нпс, игра будет длиться до 3 забитых мячей',requestId:'slow-match',useCloud:true};
+  const signals=[];
+  const gate=Promise.withResolvers();
+  t.after(()=>gate.resolve());
+  const {req,book}=await paidFixture(t,async(url,options)=>{
+    signals.push(options.signal);
+    await gate.promise;
+    return reply88(5);
+  },{pendingAfterMs:20,router:{proxyApi:true,retries:0,timeout:1}});
+  const headers={cookie:await req.cookieFor('ТестовыйИгрок'),'x-igrolab-poll':'1'};
+  const poll=data=>req.raw('game-specs',data,headers);
+  assert.equal((await poll({...body,requestId:'missing'})).status,409);
+  assert.equal(signals.length,0);
+  assert.equal((await req('game-specs',body)).status,202);
+  assert.equal((await poll(body)).status,202);
+  assert.equal((await poll({...body,prompt:'Кафе'})).status,409);
+  gate.resolve();
+  let res;
+  for(let i=0;i<100;i++){
+    res=await poll(body);
+    if(res.status!==202)break;
+    await pause(20);
+  }
+  assert.equal(res.status,200);
+  assert.ok((await res.json()).data.game);
+  assert.equal((await poll(body)).status,200);
+  assert.deepEqual(signals,[undefined,undefined]);
+  assert.equal(book.remaining('ТестовыйИгрок'),2);
+  assert.equal(book.status().spent,10000000);
+});
+
 test('Резерв рублей защищает параллельные отправки, неопределённое списание переживает перезапуск',async t=>{
   let calls=0;
   const {req,book,dir}=await paidFixture(t,async()=>{calls++;await pause(100);throw new DOMException('timeout','TimeoutError');});

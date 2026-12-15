@@ -36,13 +36,14 @@ function respond(response, status, value) {
   const settled=completePayment(status,value);
   if(settled)({status,value}=settled);
   function send(){
+    if(response.writableEnded||response.destroyed)return;
     response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     response.end(JSON.stringify(value));
   }
   if(!response.checkpoint||status>=400&&!response.operation)return send();
   response.checkpoint().then(send,()=>{
     status=503;
-    response.removeHeader('set-cookie');
+    if(!response.headersSent)response.removeHeader('set-cookie');
     value={uncertain:true,error:{message:'Не удалось подтвердить сохранение. Попробуй позже.'}};
     send();
   });
@@ -71,7 +72,7 @@ export function app({
   key = process.env.OPENAI_API_KEY,
   model = process.env.OPENAI_MODEL || 'gpt-6.2-sol',
   catalogPath = resolve(process.env.IGROLAB_DATA_DIR || projectDirectory, 'published-games.json'),
-  reserveAi, fixture=false, freeDemo=false, store,
+  reserveAi, fixture=false, freeDemo=false, store, pendingAfterMs=10000,
   messengerPath = resolve(dirname(catalogPath), 'messenger-data.json'),
   accountPath = resolve(dirname(catalogPath), 'accounts.json'),
   secureCookies = process.env.IGROLAB_SECURE_COOKIES === '1' || process.env.NODE_ENV === 'production',
@@ -314,14 +315,25 @@ export function app({
         catch { error(response, 400, 'Запрос не удалось прочитать. Попробуй ещё раз.'); return; }
         const alternative=path==='/api/v1/game-specs'&&body.localAlternative===true;
         const key=alternative||(store&&body.useCloud!==true)?'':configuredKey;
+        if(!key&&request.headers['x-igrolab-poll']==='1')return error(response,503,'Сейчас нельзя проверить результат ИИ. Попробуй позже.');
         if(key&&['/api/v1/game-specs','/api/v1/game-inspiration','/api/v1/game-surprise'].includes(path)){
           const id=body.requestId??(fixture?randomUUID():null);
           if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(id))return error(response,400,'Обнови страницу перед созданием игры.');
           if(!fixture&&!supported(router,model))return error(response,503,'Нет проверенного тарифа для этой модели. Запрос не отправлен.');
-          const op=book.start(author,id,path,body);
+          const op=book.start(author,id,path,body,request.headers['x-igrolab-poll']==='1');
+          if(op.status===202)response.checkpoint=null;
           if(op.status)return respond(response,op.status,op.value);
           bindPayment(op);
           response.operation=op;
+          if(!fixture && path==='/api/v1/game-specs'){
+            // Acknowledge the HTTP request without finalizing the paid operation.
+            const timer=setTimeout(()=>{
+              if(response.headersSent||response.destroyed)return;
+              response.writeHead(202,{'content-type':'application/json','cache-control':'no-store'});
+              response.end('{"pending":true}');
+            },pendingAfterMs);
+            response.once('close',()=>clearTimeout(timer));
+          }
         }
         let limitMessage;
         async function generationStatus() {

@@ -1,3 +1,4 @@
+import { request } from 'node:https';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,6 +15,7 @@ function denied(message=unavailable){return Object.assign(new Error(message),{bi
 
 export function ledger(directory,accountPath,sharedLimit=limit){
   if(!Number.isSafeInteger(sharedLimit)||sharedLimit<0)throw Error('Неверный бюджет');
+  const running=new Set();
   const path=resolve(directory,'game-budget.sqlite');
   function transaction(fn){
     const db=new DatabaseSync(path);
@@ -81,7 +83,7 @@ export function ledger(directory,accountPath,sharedLimit=limit){
       if(status(db).held)throw denied('Есть неподтверждённые расходы. Сначала сверь журнал провайдера.');
       db.exec('UPDATE money SET epoch=epoch+1');
     }),
-    start(login,requestId,path,body){
+    start(login,requestId,path,body,pollOnly=false){
       const owner=hash(login), id=hash([owner,requestId]);
       const digest=createHash('sha256').update(JSON.stringify([path,body],(k,v)=>
         v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v)).digest('hex');
@@ -90,15 +92,18 @@ export function ledger(directory,accountPath,sharedLimit=limit){
         if(old){
           if(old.digest!==digest)return {status:409,value:{error:{message:'Для изменённого запроса нужен новый номер операции.'}}};
           if(old.status)return {status:old.status,value:JSON.parse(old.result)};
-          if(Date.now()-old.started>600000)return {status:409,value:{error:{message:'Результат не подтверждён. Проверь журнал перед новой попыткой.'},uncertain:true}};
+          if(!running.has(id))return {status:409,value:{error:{message:'Результат не подтверждён. Проверь журнал перед новой попыткой.'},uncertain:true}};
           return {status:202,value:{pending:true}};
         }
+        if(pollOnly)return {status:409,value:{uncertain:true,error:{message:'Не удалось найти исходный запрос. Новая попытка не запущена.'}}};
         db.prepare('INSERT INTO operations(id,digest,started) VALUES(?,?,?)').run(id,digest,Date.now());
+        running.add(id);
         return {id,owner};
       });
     },
     rejected:()=>transaction(db=>db.prepare('SELECT * FROM rejected ORDER BY created DESC').all()),
     finish(op,status,value,payload){
+      running.delete(op.id);
       transaction(db=>{
         if(status>=400 && payload){
           db.prepare('INSERT OR IGNORE INTO rejected VALUES(?,?,?,?)').run(op.id,Date.now(),String(value.error?.message||status).slice(0,200),payload.slice(0,24000));
@@ -150,6 +155,25 @@ export function supported(router,model){
   return router?.proxyApi===true&&model===pricedModel;
 }
 
+// Built-in fetch also has a finite response-header timeout. Keep the TLS
+// connection alive while the model works. Never follow redirects or retry.
+function waitForGame(url,{headers,method,body}){
+  return new Promise((resolve,reject)=>{
+    const req=request(url,{method,headers,agent:false},res=>{
+      const chunks=[];
+      res.on('error',reject);
+      res.on('data',chunk=>chunks.push(chunk));
+      res.on('end',()=>{
+        const status=res.statusCode;
+        resolve(new Response([204,205,304].includes(status)?null:Buffer.concat(chunks),{status}));
+      });
+    });
+    req.on('error',reject);
+    req.setSocketKeepAlive(true,30000);
+    req.end(body);
+  });
+}
+
 // The complete serialized request includes tools, schema, previous code and context.
 // The normal short-context tariff uses the most expensive input category (cache write).
 export async function paidFetch(fetcher,url,options,stage){
@@ -173,7 +197,7 @@ export async function paidFetch(fetcher,url,options,stage){
   }
   let meta,response;
   try{
-    response=await fetcher(url,options);
+    response=fetcher===globalThis.fetch && !options.signal ? await waitForGame(url,options) : await fetcher(url,options);
     try{meta=await response.clone().json();}catch{} // missing usage keeps the full reservation
     const content=meta?.choices?.[0]?.message?.content;
     if(stage==='igrolab_code'&&typeof content==='string')ctx.generated=content;

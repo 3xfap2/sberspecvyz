@@ -34,7 +34,7 @@ export function providers(env) {
 export class GenerationError extends Error {}
 
 function networkFailure(error, signal) {
-  if (signal.aborted || error.name === 'TimeoutError') {
+  if (signal?.aborted || error.name === 'TimeoutError') {
     return new GenerationError('Вышло время ожидания ответа ИИ. Проверь журнал ProxyAPI перед повтором.');
   }
   return new GenerationError('Прервалась связь с ProxyAPI. Проверь подключение и журнал запросов перед повтором.');
@@ -49,7 +49,8 @@ export async function chat({ key, model, instructions, input, name, schema, fetc
   });
   const endpoint = router.proxyApi ? 'https://api.proxyapi.ru/v1/chat/completions'
     : router.direct ? 'https://api.openai.com/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
-  const signal = AbortSignal.timeout(router.timeout);
+  const longGame = router.proxyApi && ['igrolab_code','igrolab_review'].includes(name);
+  const signal = longGame ? undefined : AbortSignal.timeout(router.timeout);
   for (let attempt = 0; ; attempt++) {
     let response;
     try {
@@ -63,8 +64,8 @@ export async function chat({ key, model, instructions, input, name, schema, fetc
       if (router.proxyApi) {
         const beforeTLS = error.cause?.code === 'ECONNRESET' &&
           error.cause.message?.includes('before secure TLS connection was established');
-        if (!beforeTLS || signal.aborted || attempt >= router.retries) throw networkFailure(error, signal);
-      } else if (signal.aborted || attempt >= router.retries) throw error;
+        if (!beforeTLS || signal?.aborted || attempt >= router.retries) throw networkFailure(error, signal);
+      } else if (signal?.aborted || attempt >= router.retries) throw error;
     }
     if (response?.ok) {
       let result;
@@ -85,7 +86,7 @@ export async function chat({ key, model, instructions, input, name, schema, fetc
         402: 'Не хватает средств или исчерпан лимит расходов. Проверь баланс и бюджет ключа ProxyAPI.',
         403: 'ProxyAPI ограничил доступ. Проверь разрешения ключа для этой модели.',
         429: 'ProxyAPI получил слишком много запросов. Подожди немного.',
-        504: 'Вышло время ожидания ответа ИИ. Проверь журнал ProxyAPI перед повтором.',
+        504: 'ProxyAPI прервал ожидание ответа (504). Запрос мог быть оплачен. Автоматического повтора не будет.',
       };
       throw new GenerationError(messages[response.status] || 'Не удалось получить ответ от ProxyAPI (HTTP ' + response.status + ').');
     }

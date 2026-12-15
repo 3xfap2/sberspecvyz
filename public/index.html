@@ -2408,19 +2408,36 @@
       const digest=await crypto.subtle.digest('SHA-256',bytes);
       const key='igrolab:order:'+Array.from(new Uint8Array(digest)).join('-');
       if(pendingOrders.has(key))throw new Error('Этот запрос уже выполняется.');
-      const requestId=sessionStorage.getItem(key)||crypto.randomUUID();
+      const previous=sessionStorage.getItem(key);
+      const requestId=previous||crypto.randomUUID();
       sessionStorage.setItem(key,requestId);
       pendingOrders.set(key,requestId);
-      try{return await sendRequest(path,{...body,requestId},key);}
+      try{return await sendRequest(path,{...body,requestId},key,!!previous && body.useCloud===true);}
       finally{pendingOrders.delete(key);}
     }
-    async function sendRequest(path,body,key){
-      for(let poll=0;poll<=45;poll++){
-        const response = await fetch('/api/v1/' + path, body === undefined ? undefined : {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-        });
-        const result = await response.json();
-        if(key&&response.status===202){await new Promise(resolve=>setTimeout(resolve,3000));continue;}
+    async function sendRequest(path,body,key,pollOnly=false){
+      const paid=path==='game-specs'&&body?.useCloud===true;
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,3000));
+      for(;;){
+        let response,result;
+        try{
+          response=await fetch('/api/v1/'+path,body===undefined?undefined:{
+            method:'POST',headers:{'content-type':'application/json',...(pollOnly?{'x-igrolab-poll':'1'}:{})},
+            body:JSON.stringify(body),
+          });
+          result=await response.json();
+        }catch(error){
+          if(!paid)throw error;
+          // Even if the first response was lost, never submit a new charge.
+          pollOnly=true;
+          await wait();
+          continue;
+        }
+        if(key&&response.status===202){
+          pollOnly=true;
+          await wait();
+          continue;
+        }
         if(key&&result.data?.game)saveReceipts.set(result.data,key);
         else if(key&&(result.uncertain||response.status>=500)){
           if(confirm('Запрос мог быть оплачен. Разрешить новую платную попытку при следующем нажатии?'))sessionStorage.removeItem(key);
@@ -2430,7 +2447,6 @@
         });
         return result.data;
       }
-      throw new Error('Игра ещё готовится. Повтори действие, чтобы получить тот же результат.');
     }
 
     async function renderPublishedGames() {
