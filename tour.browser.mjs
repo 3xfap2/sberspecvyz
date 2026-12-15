@@ -18,16 +18,22 @@ export function driver({evaluate,send,until,pause,screenshot}){
       if(scroll && !p?.over)await evaluate(el+'.scrollIntoView({block:"center",inline:"center",behavior:"instant"})');
       await pause(i===0?70:90);
       p=await evaluate('(()=>{const b='+el+',r=b.getBoundingClientRect(),x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2),v=document.elementFromPoint(x,y);return {x,y,ok:b.contains(v),over:v?.outerHTML.slice(0,120)}})()');
-      if(p.ok)break;
+      if(p.ok){
+        // A hover transition or a focus scroll can move the button between down and up.
+        if(!touch)await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:p.x,y:p.y});
+        await pause(100);
+        const still=await evaluate('(()=>{const b='+el+',r=b.getBoundingClientRect();return b.contains(document.elementFromPoint('+p.x+','+p.y+'))&&Math.abs(r.x+r.width/2-'+p.x+')<4&&Math.abs(r.y+r.height/2-'+p.y+')<4})()');
+        if(still)break;
+        p=null;
+      }
     }
-    if(!p.ok){await screenshot('blocked');throw new Error(selector+' covered '+JSON.stringify(p));}
+    if(!p?.ok){await screenshot('blocked');throw new Error(selector+' covered '+JSON.stringify(p));}
     const {x,y}=p;
     if(touch){
       await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
       if(typeof hold==="string")await until(hold);else if(hold)await pause(hold);
       await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     }else{
-      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
       for(const type of ['mousePressed','mouseReleased']){
         if(hold&&type==='mouseReleased'){if(typeof hold==='string')await until(hold);else await pause(hold);}
         await send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});

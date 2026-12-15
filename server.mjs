@@ -409,7 +409,8 @@ export function app({
             const level=body.difficulty===undefined && current ? current.difficulty : difficulty;
             let game;
             try {
-              game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,longPlay:true}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
+              const drawings=['hero','enemy','item','decor'].filter(k=>Array.isArray(body.drawings)&&body.drawings.includes(k));
+              game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,drawings,longPlay:true}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
             } catch (failure) {
               if(failure instanceof GenerationError) return error(response,502,failure.message);
               if(demo){error(response,422,'Не получилось пройти этапы вместе. Попробуй другую комбинацию.');return;}

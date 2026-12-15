@@ -9,10 +9,23 @@ import { createRun, routeFor, parseStages } from './public/season.mjs';
 import { demoWorld,worldSchema } from './public/procedural.mjs';
 import { primitives, verifyProgram } from './public/game-program.mjs';
 import { scenery } from './public/scenery.mjs';
+import {guardians,trials,trails,chases,pathTasks,wants} from './public/director.mjs';
 
 const record=properties=>({ type:'object',properties,required:Object.keys(properties),additionalProperties:false });
 const str={type:'string'}, bool={type:'boolean'};
+const pick=values=>({...str,enum:values});
+const director=record({
+  question:str,paths:{type:'array',maxItems:2,items:record({task:pick(pathTasks),label:str,story:str,ending:str})},
+  boss:{anyOf:[{type:'null'},record({kind:pick(guardians),name:str,story:str,first:pick(trials),second:pick(trails),third:pick(chases)})]},
+  cast:{type:'array',maxItems:8,items:record({id:str,role:pick(['npc','enemy','item','decor']),lines:{type:'array',maxItems:4,items:str}})}
+});
+const direction=`
+В director придумай последствия действий ребёнка. Для сюжета и просьбы о выборе придумай вопрос question до 80 символов и ровно два paths с разными label до 22, заданиями task, завязками story до 100 и разными концовками ending до 85. После первой сцены игрок пройдёт только выбранное задание, затем общие stages и получит выбранную концовку. Без выбора question пустой и paths=[].
+Если есть drawings, укажи для КАЖДОЙ роли кроме hero объект в cast. Героя и внешность босса движок подставит сам. Дай поговорить с npc до последнего шага, после разговора должен смениться focus.
+Для босса опиши boss (иначе null): имя name до 26, story до 100, образ kind, испытания по смыслу: first пульс/удержание/касание, second круг/волна/удержание, third погоня/рывки/охрана. Движок добавит встречу перед матчем или в финале. Не повторяй её в stages.
+В cast привяжи рисунки ребёнка к реальным id объектов из setup: enemy, item, decor с lines=[]. Для диалога создай npc в первой сцене, focus на нём, взаимодействие с press=true в test и переход к другой цели. lines=[имя до 24, реплика до 90, вопрос игрока до 42, ответ-подсказка до 90]. Уважай отрицания. При правке сохраняй выбор, реплики и босса, если не просили изменить.`;
 const schema=record({
+  director,
   title:str, story:str, hero:{...str,enum:Object.keys(heroNames)},
   theme:{...str,enum:['forest','space','ocean','candy']},
   world:worldSchema, robotTeam:bool, stages:{type:'array',maxItems:4,items:record({
@@ -58,24 +71,50 @@ function repairProgram(data){
 }
 
 async function campaignEvidence(game){
-  if(!game.stages)return;
+  const speakers=new Set(game.director?.cast.filter(c=>c.role==='npc').map(c=>c.id));
+  if(game.season!=='campaign'&&!speakers.size)return;
   const session=createRun(game,suitableText);
-  const proof=await simulate(game.program,'reference',({dx,dz,action,dt})=>session.step(dx,dz,action,dt));
+  const proof=await simulate(game.program,'reference',({dx,dz,action,dt})=>{
+    const previous=session.focus;
+    session.step(dx,dz,action,dt);
+    if(action&&previous&&previous!==session.focus&&!session.waiting&&!session.ended)speakers.delete(previous.id);
+  });
+  if(speakers.size)throw Error('Разговор недоступен на пути игрока.');
+  if(game.season!=='campaign')return;
   if(proof.outcome!=='win'||!session.waiting||session.ended)throw Error('Не подтверждён переход между этапами');
   session.step(0,0,true,.05);
   if(session.index!==1||session.ended)throw Error('Следующий этап не открылся');
   return {firstSceneSeconds:proof.seconds,endedAfterFirstWin:false,advanced:true,
-    nextStage:session.match?'match':game.stages[0].tasks,route:routeFor(game).slice(1)};
+    nextStage:routeFor(game)[1],route:routeFor(game).slice(1),choices:game.director?.paths.map(p=>p.task)};
 }
 
 
-function makeGame(data,world,difficulty){
+function makeGame(data,world,difficulty,prompt='',current,drawings=[]){
   const stages=data.stages===undefined||Array.isArray(data.stages)&&!data.stages.length?null:parseStages(data.stages,suitableText);
   const {program,run}=repairProgram(data);
+  const need=wants(prompt);
+  const plan=data.director||current?.director;
+  const story=plan&&{...plan};
+  if(story){
+    if(need.paths===false)story.paths=[];
+    else if(!story.paths?.length&&current?.director?.paths.length)Object.assign(story,{paths:current.director.paths,question:current.director.question});
+    if(need.boss===false)story.boss=null;
+    else story.boss??=current?.director?.boss;
+  }
+  const blockChapter=current?.blockChapter;
+  const campaign=stages||story?.paths?.length||story?.boss||blockChapter;
   const game=parseGame({title:data.title,story:data.story,hero:data.hero,theme:data.theme,
-    ...(stages?{stages,season:'campaign',robotTeam:data.robotTeam}:{}),
+    ...(campaign?{season:'campaign',robotTeam:data.robotTeam}:{}),...(stages?{stages}:{}),
+    ...(story?{director:story}:{}),...(blockChapter?{blockChapter}:{}),
     world,difficulty,program,template:'program',mode:'quest',item:'star',mission:'collect',count:2,speed:3,obstacles:0});
   if(!game)throw new Error('Проверь title, story, hero, theme и формат теста');
+  for(const role of drawings){
+    if(role!=='hero'&&!(role==='enemy'&&game.director?.boss)&&!game.director?.cast.some(c=>c.role===role))
+      throw Error('Нет объекта для рисунка');
+  }
+  if(need.paths&&!game.director?.paths.length||need.boss&&!game.director?.boss||
+    need.npc&&!game.director?.cast.some(c=>c.role==='npc')||
+    need.boss===false&&stages?.some(s=>s.tasks.some(k=>guardians.includes(k))))throw Error('Не учтена просьба игрока');
   return {game,run};
 }
 
@@ -88,33 +127,35 @@ function checkLength(game,run,prompt,current){
     throw Error('Добавь полный заключительный этап football с NPC после своей тренировки.');
   let {moving,steps}=run;
   if(run.targets<2||run.changes<1||moving<30)throw Error('Слишком коротко. Нужна активная первая сцена с несколькими целями и сменой focus или score.');
-  for(const [index,stage] of stages.entries()){
-    if(stage.tasks[0]==='football'){moving+=2400;steps+=8;continue;}
-    const part=chapterMission(game,stage.tasks,index+1);
-    const result=verifyProgram(part.program,suitableText);
-    moving+=result.moving;
-    steps+=result.steps;
+  for(const [index,route] of (game.season?routeFor(game):[]).entries()){
+    if(!index)continue;
+    if(route==='match'){moving+=2400;steps+=8;continue;}
+    const choices=index===1&&game.director?.paths.length?game.director.paths.map(p=>[p.task]):[route];
+    const results=choices.map(keys=>verifyProgram(chapterMission(game,keys,index).program,suitableText));
+    moving+=Math.min(...results.map(r=>r.moving));
+    steps+=Math.min(...results.map(r=>r.steps));
   }
   if(moving<1800||steps<8)throw Error('Слишком коротко. Сейчас '+Math.round(moving/20)+' с активности и '+steps+' шагов. Нужно 90 с и 8 шагов. Добавь разные этапы по сюжету.');
 }
 
-export async function writeGame({key,model,router,prompt,current,difficulty,memory,longPlay=false,fetcher=fetch}){
+export async function writeGame({key,model,router,prompt,current,difficulty,memory,drawings=[],longPlay=false,fetcher=fetch}){
   const world=demoWorld(prompt,current?.world);
   if(!current)world.seed=randomInt(0x100000000);
   const input={prompt,difficulty,world,stageTasks,...(memory?{memory}:{}),heroes:heroNames,previous:current||null,models:[...primitives,...Object.keys(scenery)]};
+  if(drawings.length)input.drawings=drawings;
   const ask=(name,instructions,schema,input)=>chat({key,model,router:router.proxyApi?router:{...router,retries:0},fetcher,name,instructions,schema,input});
-  const data=await ask('igrolab_code',instructions+campaignInstructions+(memory?' Учитывай memory как факты прошлого приключения. Если это новая глава, продолжи сюжет с Мирой и учти выбор help (фонарь) или explore (атлас). Просьба игрока важнее.':''),schema,input);
+  const data=await ask('igrolab_code',instructions+campaignInstructions+direction+(memory?' Учитывай memory как факты прошлого приключения. Если это новая глава, продолжи сюжет с Мирой и учти выбор help (фонарь) или explore (атлас). Просьба игрока важнее.':''),schema,input);
   if(!data)return null;
   let game,campaign;
   try{
     const scene=data.world===undefined?world:demoWorld(prompt,{...data.world,seed:world.seed});
-    const built=makeGame({...data,hero:requestedHero(prompt,current)||current?.hero||roleHero(prompt)||data.hero},scene,difficulty);
+    const built=makeGame({...data,hero:requestedHero(prompt,current)||current?.hero||roleHero(prompt)||data.hero},scene,difficulty,prompt,current,drawings);
     game=built.game;
     if(longPlay)checkLength(game,built.run,prompt,current);
     if(current&&JSON.stringify(current)===JSON.stringify(game))return null;
     campaign=await campaignEvidence(game);
   }catch{return null;}
-  const judgment=await ask('igrolab_review',reviewInstructions,record({ok:bool,reason:str}),{prompt,current,game,campaign});
+  const judgment=await ask('igrolab_review',reviewInstructions+' Учитывай director: choices — альтернативы, boss — три фазы, blocks — этап автора. Проверь последствия выбора и уместность диалогов.',record({ok:bool,reason:str}),{prompt,current,game,campaign});
   return judgment?.ok===true && typeof judgment.reason==='string' ? game : null;
 }
 

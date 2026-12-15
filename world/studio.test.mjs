@@ -16,6 +16,45 @@ import {adventures,districts} from '../public/adventures.mjs';
 import {parseGame,suitableText} from '../game-spec.mjs';
 import {makeCourse,checkCourse} from '../public/course.mjs';
 import {walkTo,verifyProgram} from '../public/game-program.mjs';
+import {sceneryFor} from '../public/scenic.mjs';
+
+test('У каждого задания есть тематическое окружение, ориентир из запроса важнее темы',()=>{
+  const styles=new Set();
+  for(const key of Object.keys(stageTasks)){
+    const type=sceneryFor(key,'forest',{});
+    assert.equal(type,sceneryFor(key,'snow',{}));
+    styles.add(type);
+    assert.equal(sceneryFor(key,'forest',{landmark:'castle'}),'castle');
+  }
+  assert.equal(styles.size,8);
+});
+
+test('Blockly: датчик меняет реакцию дрона, повторы требуют отдельных касаний, произвольные команды запрещены',()=>{
+  const row=['coin',1,'light',3,'close','grow','shrink'];
+  const game=buildBlocks('Пилот',[row]);
+  const run=createRun(game);
+  const frame=(x,z,a)=>run.step(x,z,a,.05);
+  walkTo(run,run.objects.get('m0_part0'),frame);frame(0,0,true);frame(0,0,false);
+  const d=run.objects.get('m0_drone');
+  assert.equal(d.scale,.6);
+  for(let i=0;i<3;i++){
+    const pos={x:d.x,z:d.z};
+    walkTo(run,pos,frame);
+    assert.equal(d.visible,i!==2);
+  }
+  assert.equal(d.scale,1.6);
+  assert.equal(run.focus.id,'m0_light');
+  for(const [index,bad] of [[3,99],[4,'__proto__'],[5,'jump(100)'],[6,null]]){
+    const rules=row.slice();rules[index]=bad;
+    assert.throws(()=>buildBlocks('Пилот',[rules]));
+  }
+  for(const difficulty of ['easy','normal','hard'])for(const action of Object.keys(effects)){
+    const rows=[action,'friend','guard'].map(k=>['star',4,k,3,'moving','bounce','wave']);
+    const expanded=buildBlocks('Панда на луне',rows,difficulty);
+    verifyProgram(expanded.program,suitableText,12);
+    assert.deepEqual(parseGame(expanded).blocks,rows);
+  }
+});
 
 test('Все кнопки каталога однозначно выбирают задание в своей теме',()=>{
   const keys=districts.flatMap(([,ids])=>ids.split(' ')).sort();

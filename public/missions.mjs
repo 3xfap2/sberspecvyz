@@ -367,7 +367,7 @@ function compose(keys,prompt,current,difficulty,finale='',blocks=null){
     const build=blocks?m=>buildRule(m,blocks[index]):missions[key][3];
     build({
       festival,previous:keys[index-1],invited:keys.slice(0,index).includes('delivery'),
-      speed,approach:index===2?11*mirror:0,
+      speed,approach:index===2?11*mirror:0,bossSpec:current?.director?.boss,
       add(id,model,x,z,size,hidden=false){
         // Keep mechanics with fixed distances (goal, maze, bridge, hazards) in local units.
         if(['delivery','parking','garden','pets','town','rescue','fish','pizza','trade','melody','lighthouse'].includes(key)){
@@ -384,10 +384,10 @@ function compose(keys,prompt,current,difficulty,finale='',blocks=null){
       },
       start(code){setup.push(local(code));},
       during(code,once=false){ongoing.push({from:steps.length,once,code:local(code.replace('FIRST',String(steps.length)))});},
-      visit(id,label,effect='',press=true,range=2,condition='',wait=0,frame=''){
+      visit(id,label,effect='',press=true,range=2,condition='',wait=0,frame='',visits=1){
         const reach=Number((range*{easy:1.25,normal:1,hard:.8}[difficulty]).toFixed(2));
         const when=condition||'near("'+id+'",'+reach+')'+(press?'&&action':'');
-        steps.push({to:prefix+id,label,effect:local(effect),when:local(when),frame:local(frame),press,wait});
+        steps.push({to:prefix+id,label,effect:local(effect),when:local(when),frame:local(frame),press,wait,visits});
       },
     });
     for(const {from,once,code} of ongoing){
@@ -424,13 +424,18 @@ function compose(keys,prompt,current,difficulty,finale='',blocks=null){
     const step=steps[i];
     return 'focus("'+step.to+'");hint("'+(i+1)+'/'+steps.length+' · '+step.label+'");';
   }
+  const looped=blocks?.some(row=>row.length===7);
   const stages=steps.map(({frame,when,effect},i)=>
-    'if(stage=='+i+'){'+frame+'if(stage=='+i+'&&'+when+'){'+effect+'stage+=1;score(stage*10);'+show(i+1)+'}}');
+    'if(stage=='+i+'){'+frame+'if('+(looped&&!frame?'':'stage=='+i+'&&')+when+'){'+effect+'stage+=1;'+
+      (looped&&i<steps.length-1?'':'score(stage*10);')+show(i+1)+'}}');
   // Split long chains to stay within the interpreter's nesting limit.
-  const dispatch=stages.length<=10?stages.join('else '):
+  const dispatch=blocks&&stages.length>18?
+    'if(stage<9){'+stages.slice(0,9).join('else ')+'}else if(stage<18){'+stages.slice(9,18).join('else ')+'}else{'+stages.slice(18).join('else ')+'}':
+    stages.length<=10?stages.join('else '):
     'if(stage<10){'+stages.slice(0,10).join('else ')+'}else{'+stages.slice(10).join('else ')+'}';
-  const code='let route_'+keys.join('_')+'=0,stage=0,ready=0,festivalV2=1,beaconStory=1;function setup(){arena('+radius+');'+setup.join('')+show(0)+'}function tick(){'+rules.join('')+dispatch+'}';
-  const test=steps.map(({to,press,wait})=>({to,press,wait}));
+  const variables=looped?',loops=0':'';
+  const code='let route_'+keys.join('_')+'=0,stage=0,ready=0,festivalV2=1,beaconStory=1'+variables+';function setup(){arena('+radius+');'+setup.join('')+show(0)+'}function tick(){'+rules.join('')+dispatch+(looped?'score(stage*10);':'')+'}';
+  const test=steps.flatMap(({to,press,wait,visits=1})=>Array.from({length:visits},()=>({to,press,wait})));
   return {title,story,hero,theme,world,
     difficulty,template:'program',mode:'quest',item:'star',mission:'collect',count:2,speed:3,obstacles:0,
     program:{v:1,code,test}};
@@ -452,10 +457,11 @@ function tested(game,keys,prompt,current,difficulty,finale){
 }
 
 export function chapterMission(spec,keys,index,helped=false,coast=false){
+  if(keys==='blocks')return {...buildBlocks('',spec.blockChapter,spec.difficulty,spec),hero:spec.hero};
   const finale=index===4&&spec.season==='festival'&&spec.program.code.includes('festivalV2=1')?
     coast?(helped?'crew':'captain'):(helped?'team':'solo'):'';
   const world={...spec.world,seed:(spec.world.seed+Math.imul(index,2654435761))>>>0,
-    time:['day','day','dusk','night','day'][index]};
+    time:['day','day','dusk','night','day'][index]??spec.world.time};
   const input={...spec,world};
   const next=tested(compose(keys,'',input,spec.difficulty,finale),keys,'',input,spec.difficulty,finale);
   return {...next,hero:spec.hero,story:'Этап '+(index+1)+' · '+next.story.slice(0,145)};

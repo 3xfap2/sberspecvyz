@@ -7,6 +7,9 @@ import assert from 'node:assert/strict';
 import { kitchenDemo, writeGame } from './forge.mjs';
 import { createProgram, verifyProgram } from './public/game-program.mjs';
 import { makeDemoGame, parseGame } from './game-spec.mjs';
+import {createRun,routeFor} from './public/season.mjs';
+import {simulate,assess} from './world/assessment.mjs';
+import {comparePlan,plan} from './public/plan.mjs';
 
 test('Игровая площадка, движение объектов, их размер и касание ограничены интерпретатором',()=>{
   const code='function setup(){arena(60);spawn("a","ball",59,0,1);spawn("b","pad",60,0,1);resize("a",2);hint("Доедь до края");}function tick(){seek("a",70,0,10);if(touch("a","b",0.2))win("Готово!");}';
@@ -60,6 +63,56 @@ test('Праздник друзей связывает матч, приглаш�
 });
 
 const demo=kitchenDemo('Пиццерия в городе',null,'normal');
+const director={
+  question:'Как вернём свет в гавань?',
+  paths:[
+    {label:'Позвать рыбаков',task:'trade',story:'Обменяй ракушки на лампу.',ending:'Рыбаки подали сигнал. Все лодки дома!'},
+    {label:'Проложить путь',task:'lantern',story:'Зажги огни вдоль тропы.',ending:'Капитан нашёл путь по твоим огням!'}
+  ],
+  boss:{name:'Облачный великан',kind:'storm',story:'Помоги вернуть ветер в паруса.',first:'hold',second:'circle',third:'dash'},
+  cast:[{role:'npc',id:'beacon',lines:['Искра','Я потеряла фонарь.','Чем помочь?','Вернись к кораблю и выбери путь.']},
+    {role:'item',id:'ship'},{role:'decor',id:'arch'}]
+};
+const request='Хочу диалог, развилку и босса';
+test('ИИ: выбор меняет задание и финал. Обе ветки проходят через Blockly и три фазы босса',async()=>{
+  const scene={...example,director,code:example.code.replace('setup(){','setup(){spawn("arch","tree",-5,4,3);').replace('"beacon","crystal"','"beacon","buddy"')};
+  const source=mock([scene,{ok:true,reason:'Проверено'}]);
+  const drawings=['hero','enemy','item','decor'];
+  const game=await writeGame({...source,prompt:request,drawings});
+  assert.ok(game);
+  assert.deepEqual(source.messages[0].drawings,drawings);
+  assert.deepEqual(source.messages[1].campaign.choices,['trade','lantern']);
+  assert.ok(comparePlan(plan(request,null,'normal'),game).filter(f=>f.label==='Сюжет').every(f=>f.verified));
+  const withRules={...game,blockChapter:[['shell',2,'pup',2,'close','grow','wave']]};
+  assert.deepEqual(parseGame(withRules),withRules);
+  assert.deepEqual(routeFor(withRules),[null,['lantern'],'blocks',['storm']]);
+  assert.equal((await assess(withRules)).alternate.outcome,'win');
+  for(const [i,p] of director.paths.entries()){
+    const run=createRun(withRules),journal=[];
+    function tick(...args){journal.push(args);run.step(...args);}
+    for(let n=0;n<4;n++){
+      assert.equal(run.index,n);
+      if(n===1)assert.equal(run.stage.story,p.story);
+      if(n===3)assert.match(run.stage.program.code,/sin\(t\*3\)/);
+      await simulate(run.stage.program,'reference',({dx,dz,action,dt})=>tick(dx,dz,action,dt));
+      if(!n)assert.deepEqual(run.fork,director.paths.map(p=>p.label));
+      if(n<3){assert.equal(run.waiting,true);tick(i?0:-1,0,true,.05);}
+    }
+    const replay=createRun(parseGame(JSON.parse(JSON.stringify(withRules))));
+    for(const args of journal)replay.step(...args);
+    assert.equal(replay.ended,'win');assert.equal(replay.hint,p.ending);assert.equal(run.hint,p.ending);
+  }
+});
+test('ИИ: непроходимый диалог, чужой id, небезопасные строки и пропущенные требования отклоняются до рецензии',async()=>{
+  for(const value of [undefined,{...director,paths:director.paths.slice(1)},{...director,paths:[director.paths[0],director.paths[0]]},
+    {...director,question:'https://test.com'}, {...director,boss:{...director.boss,first:'run()'}},
+    {...director,cast:[{...director.cast[0],id:'unknown'}]},{...director,cast:[director.cast[0]]}]){
+    const scene={...example,director:value,code:example.code.replace('focus("ship");}', 'focus("beacon");}')};
+    const source=mock([scene,{ok:true,reason:''}]);
+    assert.equal(await writeGame({...source,prompt:request}),null);
+    assert.equal(source.messages.length,1);
+  }
+});
 const example={
   title:'Космическая стройка',theme:'space',hero:'robot',story:'Построй маяк и вернись к кораблю.',
   code:`let fuel=0;

@@ -68,7 +68,9 @@ export async function assess(raw,observe,prepare){
   for(const name of tactics)runs.push(await simulate(spec.program,name,name==='reference'?observe:undefined))
   // The opening program is also retained in older drafts. Measure subsequent stages separately.
   const stages=[]
+  let alternate
   if(spec.season){
+    if(spec.director?.paths.length)alternate=await simulate(chapterMission(spec,[spec.director.paths[0].task],1).program,'reference')
     for(const [index,route] of routeFor(spec).entries()){
       if(route==='match')stages.push({kind:'match',seconds:120})
       else if(index)stages.push(await simulate(chapterMission(spec,route,index).program,'reference'))
@@ -81,7 +83,7 @@ export async function assess(raw,observe,prepare){
   const setup=createProgram(spec.program.code,suitableText)
   const models=new Set([...setup.objects.values()].map(o=>o.model)).size
   const issues=[]
-  const blocked=runs[0].outcome!=='win'||stages.some(s=>s.outcome&&s.outcome!=='win')
+  const blocked=runs[0].outcome!=='win'||stages.some(s=>s.outcome&&s.outcome!=='win')||!!alternate&&alternate.outcome!=='win'
   if(blocked)issues.push('REFERENCE_FAILED')
   if(runs[1].outcome!=='win')issues.push('CHECK_ANALOG_MOVEMENT')
   if(runs[2].outcome!=='win')issues.push('CHECK_TIME_PRESSURE')
@@ -89,6 +91,6 @@ export async function assess(raw,observe,prepare){
   if(!setup.hint&&!setup.focus)issues.push('NO_START_CUE')
   if(targets===1&&spec.program.test.length>=4)issues.push('REPEATED_TARGET')
   if(runs[0].frames>=3240)issues.push('NEAR_FRAME_LIMIT')
-  return {scope:'program',...(stages.length?{stages}:{}),status:blocked?'blocked':issues.length?'review':'passed',
+  return {scope:'program',...(alternate?{alternate}:{}),...(stages.length?{stages}:{}),status:blocked?'blocked':issues.length?'review':'passed',
     runs,wins,issues,recommendations:issues.map(k=>fixes[k]),metrics:{targets,presses,models,objects:setup.objects.size,routeLength:spec.program.test.length}}
 }

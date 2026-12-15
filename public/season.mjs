@@ -35,7 +35,7 @@ export function parseStages(raw,allowedText){
   });
 }
 export function seasonFor(game){
-  if(game?.stages)return 'campaign';
+  if(game?.stages||game?.director?.boss||game?.director?.paths.length||game?.blockChapter)return 'campaign';
   if(!game?.program)return;
   const keys=savedMissions(game);
   if(keys.length)return keys.length===1&&keys[0]==='football'?'match':'festival';
@@ -49,7 +49,15 @@ export function prepareSeason(game){
 }
 
 export function routeFor(spec){
-  if(spec.season==='campaign')return [null,...spec.stages.map(s=>s.tasks[0]==='football'?'match':s.tasks)];
+  if(spec.season==='campaign'){
+    const routes=[null],{paths,boss}=spec.director||{};
+    if(paths?.length)routes.push([paths[1].task]);
+    for(const s of spec.stages||[])if(s.tasks[0]!=='football')routes.push(s.tasks);
+    if(spec.blockChapter)routes.push('blocks');
+    if(boss&&!spec.stages?.some(s=>s.tasks.includes(boss.kind)))routes.push([boss.kind]);
+    if(spec.stages?.at(-1).tasks[0]==='football')routes.push('match');
+    return routes;
+  }
   if(spec.season==='match')return ['match'];
   const keys=savedMissions(spec);
   if(keys.includes('football'))return [null,'match'];
@@ -64,7 +72,8 @@ export function routeFor(spec){
 export function createRun(spec,allowedText){
   if(!spec.season)return createProgram(spec.program.code,allowedText);
   const routes=routeFor(spec);
-  let inner,total=0;
+  let inner,total=0,chosen;
+  const paths=spec.director?.paths;
   // Both server replay and the renderer receive the same input on the transition frame.
   const first=savedMissions(spec)[0];
   const fork=first==='clinic'?['garden','pets']:first==='detective'?['lantern','maze']:
@@ -74,6 +83,7 @@ export function createRun(spec,allowedText){
   const run={index:0,
     get helped(){return detour;},
     get fork(){
+      if(spec.season==='campaign')return run.waiting&&!run.index&&paths?.length?paths.map(p=>p.label):null;
       if(!run.waiting||routes.length!==5)return null;
       if(run.index===0)return fork;
       if(run.index===2&&second)return ['coast','square'];
@@ -85,6 +95,8 @@ export function createRun(spec,allowedText){
     get focus(){return inner.focus;},get inReach(){return inner.inReach;},
     get score(){return total+inner.score;},get ended(){return run.waiting?'':inner.ended;},set ended(value){inner.ended=value;},set hint(value){inner.hint=value;},
     get hint(){
+      if(chosen&&run.ended==='win')return chosen.ending;
+      if(run.fork&&paths?.length)return spec.director.question;
       if(run.fork)return run.index===2?'Этап пройден! Провести корабль сквозь туман или открыть праздник?':
         'Этап пройден! Мира просит о помощи. Куда отправишься?';
       if(run.waiting)return 'Этап пройден! Нажми «Дальше» для продолжения.';
@@ -94,7 +106,10 @@ export function createRun(spec,allowedText){
     step(dx,dz,action,dt){
       if(run.waiting){
         if(!action)return;
-        if(run.fork&&run.index===2&&dx<-.9){
+        if(run.fork&&paths?.length){
+          chosen=paths[dx<-.9?0:1];
+          routes[1]=[chosen.task];
+        }else if(run.fork&&run.index===2&&dx<-.9){
           coast=true;
           routes[3]=[...new Set(['solar','lighthouse',first])];
         }else if(run.fork&&dx<-.9){
@@ -111,7 +126,7 @@ export function createRun(spec,allowedText){
   function begin(){
     run.waiting=false;
     const route=routes[run.index];
-    const stage=spec.stages?.[run.index-1];
+    const stage=route==='match'?spec.stages?.at(-1):spec.stages?.find(s=>s.tasks===route);
     if(route==='match'){
       inner=football(spec.difficulty,spec.world.seed);
       if(stage&&spec.robotTeam)for(const o of inner.objects.values())if(o.team===-1&&o.model==='buddy')o.model='robot';
@@ -134,6 +149,9 @@ export function createRun(spec,allowedText){
       const {time,weather,story}=stage;
       run.stage={...run.stage,world:{...run.stage.world,time,weather},story:inner.match?story+' · Назад + удар — пас':story};
     }
+    if(chosen&&run.index===1)run.stage.story=chosen.story;
+    const boss=spec.director?.boss;
+    if(boss&&Array.isArray(route)&&route.includes(boss.kind))run.stage.story=boss.name+' · '+boss.story;
   }
   begin();return run;
 }

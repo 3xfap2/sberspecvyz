@@ -1564,7 +1564,7 @@
                     <label for="useCloud">Использовать ИИ<input type="checkbox" id="useCloud" aria-describedby="cloudChoiceInfo"></label>
                     <div id="cloudChoiceInfo">
                       <p><b>Без ИИ</b> Игролаб соберёт игру из готовых заданий. В каталоге их <span id="taskCount">больше 80</span>. Выбери до трёх или опиши идею своими словами.</p>
-                      <p><b>С ИИ</b> Игролаб напишет код под твои правила. Например, мост появится, когда ты зажжёшь все фонари.</p>
+                      <p><b>С ИИ</b> Игролаб напишет код под твои правила. Попроси два пути с разными финалами, разговор с капитаном или босса с тремя испытаниями.</p>
                       <small>Запрос к ИИ тратит 1 попытку из общего лимита.</small>
                     </div>
                   </div>
@@ -1905,6 +1905,10 @@
         <form class="quest-editor" id="programEdit" hidden>
           <label for="programChange">Что поменять в игре?</label>
           <textarea class="text-input" id="programChange" rows="2" maxlength="300" required placeholder="Например, сделай ночь и добавь ещё один заказ"></textarea>
+          <div class="cloud-mode" id="cloudProgram" hidden>
+            <label for="programCloud">Использовать ИИ<input type="checkbox" id="programCloud" aria-describedby="cloudProgramInfo"></label>
+            <small id="cloudProgramInfo">Правка с ИИ тратит одну общую попытку. Без ИИ можно изменить игру бесплатно.</small>
+          </div>
           <div class="quest-editor-actions">
             <button type="button" class="btn btn--outline voice-button" data-voice-for="programChange" aria-pressed="false" aria-describedby="programVoice">Ввод голосом</button>
             <button type="submit" class="btn btn--accent">Применить и сыграть</button>
@@ -2389,13 +2393,13 @@
       const key=saveReceipts.get(result);
       if(key){sessionStorage.removeItem(key);saveReceipts.delete(result);}
     }
-    async function gameApi(path, body) {
+    async function gameApi(path, body, cloudId) {
       if (location.protocol === 'file:') throw new Error('Запусти Игролаб через сервер, чтобы создавать и публиковать 3D-игры.');
       if(!['game-specs','game-surprise','game-inspiration'].includes(path))return sendRequest(path,body);
       if((path==='game-specs'&&!body.current&&!body.worldId||path==='game-surprise'&&body.action!=='questions')&&shelf.drafts.length>=20)
         throw new Error('В профиле уже 20 игр. Освободи место перед созданием новой.');
-      const cloud=document.getElementById(body.current?'editCloud':'useCloud');
-      if(path==='game-specs'&&cloud.checked&&cloud.offsetWidth>0){
+      const cloud=cloudId&&document.getElementById(cloudId);
+      if(path==='game-specs'&&cloud?.checked&&cloud.offsetWidth>0){
         body={...body,useCloud:true};
         cloud.checked=false;
       }
@@ -2862,8 +2866,9 @@
       try {
         const choices = studioControls ? studioControls.getChoices() : { difficulty: 'normal' };
         feedback.textContent = 'Придумываем правила и проверяем, можно ли победить…';
-        const result = await gameApi('game-specs', { prompt: idea, ...choices });
-        const draft = await upsertDraft(idea, result, null, pixelArt.value());
+        const drawings=pixelArt.value();
+        const result = await gameApi('game-specs', { prompt: idea, ...choices, drawings:drawingRoles(drawings) }, 'useCloud');
+        const draft = await upsertDraft(idea, result, null, drawings);
         pixelArt.clear();
         feedback.textContent = 'Игра сохранена в «Моих играх».';
         feedback.className = 'studio-feedback studio-feedback--ok';
@@ -2893,10 +2898,16 @@
       editSelect.dispatchEvent(new Event('change'));
     }
 
+    function drawingRoles(draft){
+      return [...(draft?.art?['hero']:[]),...Object.keys(draft?.sprites||{})];
+    }
+
     function updateHistory(draft) {
       document.getElementById('cab-panel-edit').classList.toggle('editing-blocks',!!draft?.gameSpec?.blocks);
       document.getElementById('editArt').hidden=!draft;
-      document.getElementById('editBlocks').hidden=!draft?.gameSpec?.blocks;
+      const editBlocks=document.getElementById('editBlocks');
+      editBlocks.hidden=!draft?.gameSpec?.blocks&&!(draft?.gameSpec?.program&&draft.source==='ai');
+      editBlocks.textContent=draft?.gameSpec?.blocks?'Изменить блоки':draft?.gameSpec?.blockChapter?'Изменить этап Blockly':'Добавить этап Blockly';
       const undo = document.getElementById('undoDraft');
       const redo = document.getElementById('redoDraft');
       undo.disabled = !draft?.past?.length;
@@ -2912,7 +2923,7 @@
       const difficulty=draft?.gameSpec?.difficulty||studioControls.getChoices().difficulty;
       const {openBlocks}=await import('./block-studio.mjs');
       await openBlocks({prompt,difficulty,current:draft?.gameSpec,save:async game=>{
-        const saved=await upsertDraft(prompt,{game,source:'demo'},draft?.id,draft?{}:pixelArt.value());
+        const saved=await upsertDraft(prompt,{game,source:draft?.source||'demo'},draft?.id,draft?{}:pixelArt.value());
         if(!draft){pixelArt.clear();input.value='';input.dispatchEvent(new Event('input'));}
         openGameModal(buildPreviewGame(saved));
       }});
@@ -2920,7 +2931,7 @@
     document.getElementById('openBlocks').onclick=()=>launchBlocks().catch(e=>document.getElementById('cabCreateFeedback').textContent=e.message);
     document.getElementById('editBlocks').onclick=()=>{
       const draft=loadDrafts().find(d=>d.id===editSelect.value);
-      if(draft?.gameSpec?.blocks)launchBlocks(draft).catch(e=>editFb.textContent=e.message);
+      if(draft?.gameSpec?.blocks||draft?.source==='ai'&&draft.gameSpec?.program)launchBlocks(draft).catch(e=>editFb.textContent=e.message);
     };
     document.getElementById('editArt').onclick=()=>{
       const draft=loadDrafts().find(d=>d.id===editSelect.value);
@@ -3008,7 +3019,7 @@
       editFb.textContent = 'Применяем твою правку…';
       try {
         const prompt = draft.gameSpec ? nextText : `${draft.idea.slice(0, 100)}. Правка: ${nextText.slice(0, 185)}`;
-        const result = await gameApi('game-specs', { prompt, current: draft.gameSpec, worldId:draft.id });
+        const result = await gameApi('game-specs', { prompt, current: draft.gameSpec, worldId:draft.id, drawings:drawingRoles(draft) }, 'editCloud');
         const updated = await upsertDraft(draft.idea, result, draft.id);
         editSelect.value = updated.id;
         editSelect.dispatchEvent(new Event('change'));
@@ -3417,6 +3428,7 @@
     const programSubmit = programEdit.querySelector('[type=submit]');
     document.getElementById('programCancel').addEventListener('click', () => {
       voiceInput.cancel();
+      document.getElementById('programCloud').checked=false;
       programEdit.hidden = true;
       reviseQuest.focus();
     });
@@ -3428,7 +3440,8 @@
       programSubmit.disabled=true;
       try {
         if(connectedWorld&&!await connectedWorld.sync())throw new Error('Сначала восстанови связь с миром.');
-        const result=await gameApi('game-specs',{prompt,current:current.gameSpec,...(connectedWorld?{worldId:current.draftId}:{})});
+        if(session.signal.aborted || programEdit.hidden || programChange.value.trim()!==prompt) return;
+        const result=await gameApi('game-specs',{prompt,current:current.gameSpec,drawings:drawingRoles(current),...(connectedWorld?{worldId:current.draftId}:{})},'programCloud');
         if(session.signal.aborted || programEdit.hidden || programChange.value.trim()!==prompt) return;
         const draft=loadDrafts().find(d=>d.id===current.draftId);
         if(!draft || current.version!==draft.version) throw new Error('Открой последнюю версию в «Моих играх».');
@@ -3661,7 +3674,7 @@
     setAuthMode('login');
     const toolsPlan=import('./plan.mjs');
     if(location.protocol!=='file:')gameApi('generator-mode').then(mode=>{
-      for(const id of ['cloudChoice','cloudEdit'])document.getElementById(id).hidden=!mode.optional;
+      for(const id of ['cloudChoice','cloudEdit','cloudProgram'])document.getElementById(id).hidden=!mode.optional;
     }).catch(()=>{document.getElementById('cloudChoice').hidden=true;});
     const ideaBox=document.getElementById('cabIdeaInput');
     if(location.protocol!=='file:')import('./task-catalog.mjs').then(({mountCatalog,taskLabels})=>{

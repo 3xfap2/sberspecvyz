@@ -54,6 +54,10 @@ window.addEventListener('pageshow', () => update());
 update();
 
 if (menu) {
+  const horizontal=matchMedia('(orientation:landscape) and (pointer:coarse) and (max-height:600px)');
+  horizontal.addEventListener('change',()=>{
+    if(active&&horizontal.matches)dialog.scrollTo({top:0,behavior:'instant'});
+  });
   menu.addEventListener('click', () => {
     dialog.scrollTop = dialog.scrollTop > 5 ? 0 : dialog.scrollHeight;
   });

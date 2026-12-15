@@ -1189,6 +1189,7 @@ h1, h2, h3 { text-wrap: balance; }
   .is-3d #modalBadge { display:none; }
   .is-3d #modalTitle, #game #title { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .is-3d #gameMenu { display:inline-flex; min-height:40px; flex:none; }
+  .is-3d .modal-dialog { overflow-anchor:none; }
   .is-3d #questPlayer { padding-inline:6px; }
   .is-3d .quest-stage { order:-1; flex:none; min-height:0; height:calc(100dvh - 60px); }
   #game, .is-3d .modal-dialog { padding-left:max(6px,env(safe-area-inset-left)); padding-right:max(6px,env(safe-area-inset-right)); }
@@ -1208,6 +1209,7 @@ h1, h2, h3 { text-wrap: balance; }
 
 .story-choice{position:absolute;right:14px;bottom:84px;z-index:5;min-height:44px;background:white}
 .story-choice[hidden]{display:none}
+.quest-stage:has(.story-choice:not([hidden])) :is(.story-choice,.jump-expedition){max-width:min(280px,48%);white-space:normal;line-height:1.15;padding:9px 13px}
 
 @media (min-height: 640px) { .mission-chat { bottom: 5%; } }
 
@@ -1242,6 +1244,14 @@ h1, h2, h3 { text-wrap: balance; }
 .block-dialog .block-board{height:clamp(204px,43dvh,410px);position:relative;overflow:hidden;border-radius:16px;border:1px solid #d6d3fc}
 .block-dialog .blocklyText{font:700 15px Nunito,system-ui}
 .block-dialog [data-run]{margin-left:auto}
+.block-dialog .blocklyDropDownDiv{max-height:min(188px,35dvh);overflow-y:auto}
+.block-dialog .blocklyDropDownContent{max-height:min(178px,33dvh)}
+@media(max-width:520px){
+  .block-dialog .creative-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .block-dialog .creative-actions .btn{width:100%;padding:7px 3px;font-size:14px}
+  .block-dialog [data-run]{grid-column:1/-1}
+  .block-dialog header+p{font-size:14px}
+}
 .block-dialog [role=status]{font-size:14px;color:#4732ce}
 .editing-blocks :is(#cloudEdit,#editPlan,label[for=editGameIdea],#editGameIdea,#quickEdits,#saveEditGameBtn,[data-voice-for=editGameIdea]){display:none!important}
 @media(max-height:500px){

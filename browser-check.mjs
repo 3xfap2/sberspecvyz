@@ -69,7 +69,7 @@ async function until(expression) {
     await pause(90);
   }
   await screenshot('failed-condition');
-  const status = await evaluate("[document.getElementById('questStatus'),document.getElementById('cabCreateFeedback')].map(e=>e?.textContent).join(' / ')");
+  const status = await evaluate("['questStatus','cabCreateFeedback','editGameFeedback'].map(id=>document.getElementById(id)?.textContent).join(' / ')");
   throw new Error(`Условие не выполнено: ${expression}. Игра: ${status}`);
 }
 async function screenshot(name) {
@@ -152,6 +152,11 @@ try {
       requests.delete(message.id);
       if (message.error) request.reject(new Error(message.error.message));
       else request.resolve(message.result);
+    } else if (message.method === 'Page.javascriptDialogOpening') {
+      const expected=failNextSurprise && message.params.type==='confirm' &&
+        message.params.message.startsWith('Запрос мог быть оплачен.');
+      if(!expected)errors.push(message.params.message);
+      void send('Page.handleJavaScriptDialog',{accept:expected});
     } else if (message.method === 'Runtime.exceptionThrown') {
       errors.push(message.params.exceptionDetails);
     }

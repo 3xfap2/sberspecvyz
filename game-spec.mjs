@@ -2,6 +2,8 @@ import { paidFetch } from './payments.mjs';
 import { suitableText } from './public/child-text.mjs';
 export { suitableText };
 import {parseStages,seasonFor} from './public/season.mjs';
+import {readDirector} from './public/director.mjs';
+import {buildBlocks} from './public/missions.mjs';
 import { chooseHero, requestedHero } from './hero-choice.mjs';
 import { heroNames } from './public/heroes.mjs';
 import { verifyProgram } from './public/game-program.mjs';
@@ -91,6 +93,15 @@ export function parseGame(value) {
         if(value.season||value.stages||!code.startsWith('let route_rule0'))return null;
         game.blocks=readRules(value.blocks);
       }
+      if(value.director!==undefined){
+        if(value.blocks) return null;
+        game.director=readDirector(value.director,game.program);
+      }
+      if(value.blockChapter!==undefined){
+        if(value.blocks||value.season!=='campaign')return null;
+        game.blockChapter=buildBlocks('',value.blockChapter,difficulty,game).blocks;
+      }
+      if((game.director?.paths.length||game.director?.boss)&&value.season!=='campaign')return null;
       if(value.stages!==undefined){
         if(value.season!=='campaign')return null;
         game.stages=parseStages(value.stages,suitableText);

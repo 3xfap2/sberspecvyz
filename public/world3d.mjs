@@ -144,7 +144,9 @@ export function buildWorld({ B, scene, world, skyOnly, open, scale = 1, theme, t
   else if (custom) zenith[theme] = '#4294dc';
   gradient.addColorStop(0, zenith[theme]);
   gradient.addColorStop(.4, zenith[theme]);
-  gradient.addColorStop(.51, colors.sky);
+  const sunset=skyOnly&&!custom&&world?.time==='day'&&(theme==='ocean'||theme==='forest');
+  gradient.addColorStop(.49,sunset?'#ffdfaf':colors.sky);
+  gradient.addColorStop(.525, colors.sky);
   gradient.addColorStop(.64, world?.time === 'night' ? '#161b40' : colors.far);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 2048, 1024);

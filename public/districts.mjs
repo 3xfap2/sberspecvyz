@@ -352,10 +352,6 @@ export function districts(ctx,city,shadow){
     const id=i%3?place[i%place.length]:tree[i%tree.length];
     const prop=model(id,x,0,z,6+sample(seed,i,18)*7,i*.32);
     if(prop)lod.push(prop.root);
-    if(!city&&game.world.terrain!=='flat'&&i%2===0){
-      const h=(game.world.terrain==='peaks'?19:7)*(1+sample(seed,i,15));
-      cylinder(18,h,x*1.12,h/2-2,z*1.12,palette[0],1);
-    }
   }
   for(const s of [-1,1]){
     box(side,.15,.25,0,.03,s*r,palette[2]);box(.25,.15,side,s*r,.03,0,palette[2]);

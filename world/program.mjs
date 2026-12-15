@@ -57,7 +57,7 @@ export async function play(s,frames=null,pool,scope,codec){
   const fresh=frames===null?[]:validated(frames)
   const journal=prior?.inputs??[]
   const code=spec.program.code
-  const tag=()=>createHash('sha256').update(JSON.stringify([scope,s.chapter,runtimeId,spec.season,spec.stages,spec.robotTeam,spec.world.seed,spec.difficulty,code,journal])).digest('hex')
+  const tag=()=>createHash('sha256').update(JSON.stringify([scope,s.chapter,runtimeId,spec.season,spec.stages,spec.director,spec.blockChapter,spec.robotTeam,spec.world.seed,spec.difficulty,code,journal])).digest('hex')
   // Backfill only when importing a v3 attempt without observation data.
   // Normal cold replays already have a trail and must never count twice.
   const backfill=prior?.steps>0&&!s.trail&&!!s.profile

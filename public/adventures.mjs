@@ -466,22 +466,28 @@ add('frost','Ледяной страж',/ледян.{0,6}(?:страж|босс)
 add('storm','Повелитель грозы',/повелител.{0,6}гроз|грозов.{0,6}босс|босс.{0,6}гроз/iu,'wizard','утихомирь грозу','Дождись затишья, поймай искру и отведи грозу от деревни.',m=>boss(m,'storm'));
 
 export function boss(m,id,dormant=false){
+  const custom=!dormant&&m.bossSpec?.kind===id?m.bossSpec:null;
   m.add(id,'robot',0,11,5.6,dormant);m.add('base','pad',0,-2,3,dormant);
   m.visit('base','Встань на щит и разбуди стража.','ready=t;show("seal0");');
   for(let i=0;i<3;i++)m.add('seal'+i,'crystal',[-9,9,0][i],[4,7,17][i],2,dormant||i>0);
   const crack=i=>'hide("seal'+i+'");resize("'+id+'",'+[.78,.56,.35][i]+');'+(i<2?'show("seal'+(i+1)+'");':'');
   m.during('turn("'+id+'",t);',true);
-  if(id==='frost')hold(m,'seal0','1/3 · Согревай огонёк две секунды.',2,crack(0));
-  else if(id==='storm')gate(m,'seal0','1/3 · Стой рядом, пока искра не поднимется.',crack(0));
+  const first=custom?.first??({frost:'hold',storm:'pulse'})[id];
+  if(first==='hold')hold(m,'seal0','1/3 · Согревай огонёк две секунды.',2,crack(0));
+  else if(first==='pulse')gate(m,'seal0','1/3 · Стой рядом, пока искра не поднимется.',crack(0));
   else m.visit('seal0','1/3 · Сними первую печать.',crack(0));
   m.during('patrol("'+id+'",ox("base")-5,oz("base")+12,ox("base")+5,oz("base")+12,'+(m.speed+2)+');',true);
-  if(id==='giant')hold(m,'seal1','2/3 · Удерживай кристалл две секунды.',2,crack(1));
+  const second=custom?.second??({giant:'still',storm:'circle'})[id];
+  if(second==='still')hold(m,'seal1','2/3 · Удерживай кристалл две секунды.',2,crack(1));
   else{
-    m.during('move("seal1",ox("base")+8+3*sin(t*0.55),oz("base")+9+'+(id==='storm'?'3*cos(t*0.55)':'0')+');',true);
-    m.visit('seal1',id==='storm'?'2/3 · Поймай летящую искру.':'2/3 · Догони плывущую льдину.',crack(1));
+    m.during('move("seal1",ox("base")+8+3*sin(t*0.55),oz("base")+9+'+(second==='circle'?'3*cos(t*0.55)':'0')+');',true);
+    m.visit('seal1',second==='circle'?'2/3 · Поймай летящую искру.':'2/3 · Догони плывущую льдину.',crack(1));
   }
   // Contact sends the player to the shield, keeping both cleared phases.
-  m.during('seek("'+id+'",x,z,'+(m.speed*.65).toFixed(2)+');if(near("'+id+'",1.3)){teleport(ox("base"),oz("base"));move("'+id+'",ox("base")-10,oz("base")+9);}',true);
+  const speed=(m.speed*.65).toFixed(2);
+  const chase=custom?.third==='watch'?'guard("'+id+'",ox("base"),oz("base")+13,10,'+speed+');':
+    'seek("'+id+'",x,z,'+speed+(custom?.third==='dash'?'*(1+sin(t*3))':'')+');';
+  m.during(chase+'if(near("'+id+'",1.3)){teleport(ox("base"),oz("base"));move("'+id+'",ox("base")-10,oz("base")+9);}',true);
   m.visit('seal2','3/3 · Обойди стража и сними последнюю печать!',crack(2));
   m.visit(id,'Чары сняты! Подойди и подружись со стражем.','jump(7);');
 }

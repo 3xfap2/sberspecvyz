@@ -59,7 +59,7 @@ export function atmosphere({B,scene,plan,compact,sun,fill,ball,sky,shadow,reduce
     const storm = world.weather==='rain'||world.weather==='snow';
     const wet=storm ? .72+.28*Math.cos(time*.12) : Math.max(0,Math.sin(time*.057-2.25))**4;
     const strength=world.weather==='fog'?1:wet;
-    scene.fogDensity=(low ? .018 : .011)+strength*.012;
+    scene.fogDensity=(low ? .012 : .009)+strength*.012;
     const skyTone=B.Color3.Lerp(night,midday,day);
     const sunset=Math.pow(Math.sin(clock),8)*.72;
     B.Color3.LerpToRef(initialFog,B.Color3.Lerp(skyTone,dusk,sunset),cycle,scene.fogColor);

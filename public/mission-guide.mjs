@@ -15,7 +15,7 @@ function miniMap(canvas,program,ground,world,compact){
     ctx.rotate(-yaw);
     const px=u=>(u-x)*scale,py=v=>(z-v)*scale;
     const side=2*radius+4;
-    ctx.drawImage(ground,px(-side/2),py(side/2),side*scale,side*scale);
+    if(ground)ctx.drawImage(ground,px(-side/2),py(side/2),side*scale,side*scale);
     for(const o of program.objects.values()){
       if(program.match&&o.team){
         ctx.fillStyle=o.team===1?"#285bff":"#cd2339";
@@ -115,15 +115,15 @@ export function missionGuide({program,game,controls,goal,signal,world,compact},g
       shown=true;tip.hidden=false;tipUntil=state.t+4;
     }
     if(!ready||state.t>=tipUntil)tip.hidden=true;
-    if(acted&&previous&&previous!==focus){
-      const lines=previous.id==='lens'&&program.objects.has('harbor')?
+    if(acted&&previous&&previous!==focus&&!program.waiting){
+      const lines=game.director?.cast.find(c=>c.id===previous.id)?.lines??(previous.id==='lens'&&program.objects.has('harbor')?
         ['Капитан','Я вижу берег! Нужен ещё один сигнал.','Как его подать?','Принеси линзу к башне и включи свет.']:
         previous.id==='m0_light'?
         ['Мира',program.helped?'Я помню, как ты помог друзьям. Мы принесли батарею!':'Осталось зажечь огни!','Куда идти?','Найди меня на площади у красной точки и передай батарею.']:
-        game.dialogue?.[previous.id]??dialogue[previous.id.replace(/^m\d_/,'')];
+        game.dialogue?.[previous.id]??dialogue[previous.id.replace(/^m\d_/,'')]);
       if(Array.isArray(lines))talk(lines);
       else chat.hidden=true;
     }
-    if(ended||state.t>=chatUntil)chat.hidden=true;
+    if(ended||program.waiting||state.t>=chatUntil)chat.hidden=true;
   };
 }

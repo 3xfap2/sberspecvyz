@@ -20,6 +20,7 @@ export function programScene(ctx) {
   const {B,scene,program,game,hero,model,box,cylinder,ball,ring,contactShadow,sun,camera,
     controls,canvas,signal,status,goal,compact,limbs,heroMotion,reduced,cue}=ctx;
   const {objects,state,index}=program;
+  const castRules=new Map(game.director?.cast.map(c=>[c.id,c]));
   const {world}=ctx, companion=world&&mira(ctx);
   let remainder=0,lastScoreAt=0,lastFocus=null,stalls=0,lastSample=-10;
   const city=game.world.biome==='city'||[...program.assets].some(id=>id.startsWith('city_'));
@@ -96,7 +97,7 @@ export function programScene(ctx) {
     for(const mesh of scene.meshes)if(mesh.name==='block')mesh.receiveShadows=true;
     signal.addEventListener('abort',()=>shadows.dispose(),{once:true});
   }
-  const environment=wide && districts(ctx,city,shadows);
+  const environment=wide?districts(ctx,city,shadows):null;
   const encounter=[...objects.values()].find(o=>/^m\d_(giant|frost|storm)$/.test(o.id));
   function shape(o){
     const root=new B.TransformNode(o.id,scene);
@@ -257,7 +258,9 @@ export function programScene(ctx) {
     const role=ctx.cast.get(o.id);
     let root,motion;
     const boss=o.id.match(/(?:^|_)(giant|frost|storm)$/)?.[1];
-    if(boss||o.team===-1||/(?:^|_)(?:enemy|boss|guard|rival|chick|keeper)\d*$/.test(o.id))root=ctx.pixelModel('enemy',o.size);
+    const binding=castRules.get(o.id);
+    if(binding&&binding.role!=='npc')root=ctx.pixelModel(binding.role,o.size);
+    else if(!binding&&(boss||o.team===-1||/(?:^|_)(?:enemy|boss|guard|rival|chick|keeper)\d*$/.test(o.id)))root=ctx.pixelModel('enemy',o.size);
     else if(['star','coin','key','shell','crystal','battery','egg'].includes(o.model))root=ctx.pixelModel('item',o.size);
     if(!root&&role&&role!=='robot'){
       root=new B.TransformNode(o.id,scene);
@@ -326,7 +329,7 @@ export function programScene(ctx) {
   canvas.addEventListener('pointermove',e=>{if(drag!==null){yaw+=(e.clientX-drag)*.009;drag=e.clientX;}},{signal});
   canvas.addEventListener('lostpointercapture',()=>{drag=null;},{signal});
   goal.textContent=game.story+(compact?' · Свайп для обзора':' · Пробел или «Действие»');
-  const guide=wide&&missionGuide(ctx,environment.ground,button);
+  const guide=wide||game.director?missionGuide(ctx,environment?.ground,button):null;
   const target=new B.Vector3();
   return (held,dt,aspect,time,low)=>{
     const h=Number(held.has('right'))-Number(held.has('left'));
@@ -369,7 +372,7 @@ export function programScene(ctx) {
       lamp.setEnabled(true);
       if(!low&&!reduced)lamp.position.y=2+Math.sin(time*2+i)*.45;
     }
-    if(environment){environment.update(time,low);guide(yaw,previous,acted);}
+    environment?.update(time,low);guide?.(yaw,previous,acted);
     if(shadows)scene.shadowsEnabled=!low;
     const taxi=objects.get('m0_taxi')||objects.get('m1_taxi')||objects.get('m2_taxi');
     const driving=taxi&&/^m[0-2]_spot[0-2]$/.test(program.focus?.id)&&Math.hypot(taxi.x-state.x,taxi.z-state.z)<.1;
@@ -384,7 +387,7 @@ export function programScene(ctx) {
       if(!low&&!reduced)animate?.(time);
       root.position.set(o.x,o.y+base,o.z);
       const dx=state.x-o.x,dz=state.z-o.z;
-      const facing=responsive && dx*dx+dz*dz<(program.helped?36:18) && (program.focus===o || game.dialogue?.[o.id] || /_(postman|mira|guest\d*)$/.test(o.id));
+      const facing=responsive && dx*dx+dz*dz<(program.helped?36:18) && (program.focus===o || castRules.get(o.id)?.lines || game.dialogue?.[o.id] || /_(postman|mira|guest\d*)$/.test(o.id));
       const angle=facing?Math.atan2(dx,dz):o.angle;
       const diff=angle-root.rotation.y;
       root.rotation.y=responsive&&started&&!reduced
@@ -420,10 +423,12 @@ export function programScene(ctx) {
     }else delete status.dataset.direction;
     const follow=program.match?Math.min(.46,6/Math.max(1,Math.hypot(f.x-state.x,f.z-state.z))):0;
     const x=state.x+(follow?(f.x-state.x)*follow:0),z=state.z+(follow?(f.z-state.z)*follow:0);
-    target.set(x-s*reach,zoom*8+state.y*.35,z-c*reach);
+    const height=program.match?8.6:encounter?5.4:4.85;
+    const side=program.match?3.5:0;
+    target.set(x-s*reach+c*side,zoom*height+state.y*.35,z-c*reach-s*side);
     B.Vector3.LerpToRef(camera.position,target,!started||reduced?1:1-Math.exp(-dt*9),camera.position);
     started=true;
-    camera.setTarget(target.set(x+s*2,(rising?5:1)+state.y*.38,z+c*2));
+    camera.setTarget(target.set(x+s*2,(rising?5:encounter?2.45:1.55)+state.y*.38,z+c*2));
     const heading=program.match?program.board+' · '+program.hint:program.hint;
     if(lastHint!==heading || lastScore!==program.score){
       const tone=lastHint.includes('плитку')?Number(lastHint.match(/плитку (\d)/)?.[1]):0;
@@ -432,7 +437,9 @@ export function programScene(ctx) {
       if(state.t>.1&&(!program.match||scored))cue?.(tone||'pass');
     }
     alternate.hidden=!program.fork;
-    if(program.fork){
+    if(program.fork&&game.director?.paths.length){
+      [alternate.textContent,button.textContent]=program.fork;
+    }else if(program.fork){
       const clinic=program.fork[0]==='garden'&&program.fork[1]==='pets';
       const detective=program.fork[0]==='lantern'&&program.fork[1]==='maze';
       const coast=program.fork[0]==='coast';

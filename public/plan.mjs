@@ -2,6 +2,7 @@ import {missionIds, savedMissions, stageTasks} from './missions.mjs';
 import {requestedHero} from './hero-choice.mjs';
 import {heroNames} from './heroes.mjs';
 import {demoWorld} from './procedural.mjs';
+import {wants} from './director.mjs';
 
 const names={native:'основной мир',snow:'зима',desert:'пустыня',volcano:'вулкан',city:'город',
   day:'день',night:'ночь',dusk:'вечер',rain:'дождь',clear:'ясно',snowfall:'снегопад',fog:'туман',
@@ -28,6 +29,10 @@ export function plan(text,current,difficulty){
       field(label,key,current?.world?.[key],world[key],key==='weather'?{...names,snow:'снегопад'}:names);
   }
   field('Сложность','difficulty',current?.difficulty,difficulty);
+  const need=wants(text);
+  for(const [key,label] of [['paths','Два пути с разными финалами'],['npc','Разговор с персонажем'],['boss','Три испытания босса']]){
+    if(need[key])fields.push({label:'Сюжет',key,value:true,text:label});
+  }
   if(!tasks.length)field('Игра','template',current?.template,/гонк|гоня|гонщ/iu.test(text)?'race':/паркур/iu.test(text)?'islands':null);
   for(const id of tasks.filter(k=>!old.includes(k)))fields.push({label:'Цель',key:'task',value:id,text:stageTasks[id]});
   for(const id of old.filter(k=>!tasks.includes(k)))fields.push({label:'Убрать',key:'remove',value:id,text:stageTasks[id]});
@@ -35,8 +40,11 @@ export function plan(text,current,difficulty){
 }
 export function comparePlan(fields,game){
   const keys=new Set([...savedMissions(game),...(game.stages||[]).flatMap(s=>s.tasks)]);
+  if(game.director?.boss)keys.add(game.director.boss.kind);
+  const story={paths:game.director?.paths.length===2||game.season==='festival'&&game.program.code.includes('festivalV2=1'),
+    npc:game.director?.cast.some(c=>c.role==='npc')||false,boss:['giant','storm','frost'].some(k=>keys.has(k))};
   return fields.map(f=>{
-    const verified=f.key==='task'?keys.has(f.value):f.key==='remove'?keys.size>0&&!keys.has(f.value):
+    const verified=Object.hasOwn(story,f.key)?story[f.key]:f.key==='task'?keys.has(f.value):f.key==='remove'?keys.size>0&&!keys.has(f.value):
       (game.world?.[f.key]??game[f.key])===f.value;
     return {...f,verified};
   });

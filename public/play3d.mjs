@@ -1,6 +1,7 @@
 import { createRun } from './season.mjs';
 import { districtAnimal } from './districts.mjs';
 import { programScene, castFor } from './program3d.mjs';
+import { scenic } from './scenic.mjs';
 import { loadModels, animateHero, heroAsset } from './models.mjs';
 import { isFrontier, planRegion } from './expedition.mjs';
 import { sceneKit } from './terrain3d.mjs';
@@ -339,7 +340,7 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
     originals.set(key,sprite.getChildMeshes());
     return sprite;
   }
-  if(sprites?.decor){
+  if(sprites?.decor&&!game.director?.cast.some(c=>c.role==='decor')){
     for(const [x,z] of [[-6,3],[6,3],[-13,11],[13,11],[-8,-7],[8,-7]]){
       const decor=pixelModel('decor',3);
       if(decor)decor.position.set(x,0,z);
@@ -617,6 +618,7 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
     course = build({ B, scene, game, cue, hero, model, heroMotion, box, cylinder, ball, ring, material, camera, status, goal, controls, signal, compact,
       canvas, program, cast, world, contactShadow, plan, kit, sun, fill, marker, limbs, reduced, pixelModel });
   }
+  scenic({B,scene,game,program,compact},program?.radius??(arcade?48:Math.max(border,24)));
   if (onPreview) {
     scene.executeWhenReady(() => {
       if (!signal.aborted) scene.onAfterRenderObservable.addOnce(() => onPreview(canvas));

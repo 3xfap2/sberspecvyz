@@ -33,9 +33,14 @@ export async function checkCreative({send,evaluate,until,pause,screenshot}){
   await size(390,820,true);
   await press('.block-dialog [data-add]');await pause(350);
   await pick('друга',5);await screenshot('blockBoss');
+  await press('.block-dialog [data-loop]');await pause(350);
+  await until("[...document.querySelectorAll('.blocklyBlockCanvas .blocklyText')].some(el=>el.textContent.includes('иначе'))");
+  await pick('рядом',2);
+  await screenshot('blockDrone');
   await press('.block-dialog [data-run]');
   await until("activeGame?.gameSpec?.blocks?.length===2");
   assert.equal(await evaluate("activeGame.gameSpec.blocks[1][2]"),'frost');
+  assert.deepEqual(await evaluate("activeGame.gameSpec.blocks[1].slice(3)"),[2,'moving','bounce','spin']);
   await evaluate("document.getElementById('modalCloseBtn').click();openDraftEditor(loadDrafts()[0].id)");
   await press('#editArt');await press('dialog .art-types [data-type=decor]');await press('dialog [data-art=clear]');
   await press('dialog .creative-actions button');
@@ -51,4 +56,55 @@ export async function checkCreative({send,evaluate,until,pause,screenshot}){
   assert.deepEqual(await evaluate('loadDrafts().map(d=>[d.version,!!d.art,!!d.sprites?.decor,!!d.sprites?.enemy,d.gameSpec.blocks?.length||0])'),
     [[1,false,true,true,0],[2,true,false,true,2]]);
   console.log('Blockly, редактирование, четыре рисунка и сохранение после перезагрузки пройдены.');
+  const {buildMissions}=await import('./public/missions.mjs');
+  const game={...buildMissions('Почини маяк у океана'),season:'campaign',
+    program:{v:1,code:'let n=0;function setup(){arena(30);spawn("guide","buddy",-1,1,1.8);spawn("lamp","lamp",1,1,1.5);focus("guide");hint("Спроси капитана");}function tick(){if(n==0&&near("guide",2)&&action){n=1;focus("lamp");hint("Зажги маяк");}else if(n==1&&near("lamp",2)&&action){win("Свет!");}}',
+      test:['guide','lamp'].map(to=>({to,press:true,wait:0}))},
+    director:{cast:[{id:'guide',role:'npc',lines:['Капитан','Корабль ждёт!','Что делать?','Подними фонарь.']}],
+      question:'Куда отправишься?',paths:[{label:'К рыбакам',task:'trade',story:'Найди ракушки.',ending:'Гавань открылась!'},
+        {label:'В лес',task:'garden',story:'Посади тыкву.',ending:'Пора собирать урожай!'}]}};
+  await size(390,830,true);
+  await evaluate("upsertDraft('Гавань',{game:"+JSON.stringify(game)+",source:'ai'}).then(d=>openDraftEditor(d.id));void 0");
+  await until("!document.getElementById('editBlocks').hidden");
+  await press('#editBlocks');await until("document.querySelector('.block-dialog [data-run]')?.disabled===false");
+  await press('.block-dialog [data-run]');
+  await until("activeGame?.gameSpec?.blockChapter?.length===1");
+  await size(870,450,true);
+  await until("questStatus.textContent.includes('Спроси капитана')");
+  await press('.jump-expedition');
+  await until("document.querySelector('.mission-chat .question')");
+  await press('.mission-chat .question');
+  await until("document.querySelector('.mission-chat .speech').textContent==='Подними фонарь.'");
+  await screenshot('directorTalk');
+  await press('.jump-expedition');
+  await until("document.querySelector('.story-choice')?.textContent==='К рыбакам'");
+  await screenshot('directorChoice');
+  await press('.story-choice');
+  await until("document.querySelector('#questGoal').textContent.includes('Найди ракушки')");
+  assert.equal(await evaluate('loadDrafts()[0].gameSpec.program.code'),game.program.code);
+  console.log('ИИ-черновик сохранён с этапом Blockly. Диалог и переход по первому выбору работают.');
+  await size(390,830,true);
+  await evaluate(`{
+    document.getElementById('cloudProgram').hidden=false;
+    const original=window.fetch;
+    window.orders=[];
+    window.fetch=(url,options)=>{
+      if(url!=='/api/v1/game-specs')return original(url,options);
+      orders.push(JSON.parse(options.body).useCloud===true);
+      return Promise.resolve(Response.json({error:{message:'Пробная правка'}},{status:422}));
+    };
+  }`);
+  await press('#reviseQuest');
+  await press('#programCloud');
+  await press('#programCancel');
+  await press('#reviseQuest');
+  assert.equal(await evaluate("document.getElementById('programCloud').checked"),false);
+  await evaluate("programChange.value='Добавь фонарь'");
+  await press('#programCloud');
+  for(let i=1;i<=2;i++){
+    await press('#programEdit [type=submit]');
+    await until("orders.length==="+i+" && !programSubmit.disabled");
+  }
+  assert.deepEqual(await evaluate('orders'),[true,false]);
+  console.log('Правка с ИИ требует отдельного согласия после отмены и при повторной попытке.');
 }
