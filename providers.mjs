@@ -1,4 +1,4 @@
-import { paidFetch } from './payments.mjs';
+import { paidFetch, deepSeekModel } from './payments.mjs';
 function integer(value, fallback, min, max) {
   const number = Number(value ?? fallback);
   if (!Number.isInteger(number) || number < min || number > max) throw new Error('Проверь таймауты и число повторов в .env');
@@ -41,10 +41,12 @@ function networkFailure(error, signal) {
 }
 
 export async function chat({ key, model, instructions, input, name, schema, fetcher, router }) {
+  const flash=router.proxyApi && model===deepSeekModel;
+  if(flash)instructions+='\nВерни только JSON по схеме: '+JSON.stringify(schema);
   const body = JSON.stringify({
-    max_completion_tokens:name==='igrolab_code'?(router.proxyApi&&Buffer.byteLength(JSON.stringify(input))>6000?4800:6000):name==='igrolab_review'?1300:2000,
+    [flash?'max_tokens':'max_completion_tokens']:name==='igrolab_code'?(router.proxyApi&&Buffer.byteLength(JSON.stringify(input))>6000?4800:6000):name==='igrolab_review'?1300:2000,
     model, messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify(input) }],
-    response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
+    response_format: flash ? {type:'json_object'} : { type: 'json_schema', json_schema: { name, strict: true, schema } },
     ...(router.direct ? {store:false} : router.proxyApi ? {} : {provider: { require_parameters:true }}),
   });
   const endpoint = router.proxyApi ? 'https://api.proxyapi.ru/v1/chat/completions'

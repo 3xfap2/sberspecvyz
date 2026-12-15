@@ -6,7 +6,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const active=new AsyncLocalStorage();
-const pricedModel='openai/gpt-6.3-astra';
+export const deepSeekModel='deepseek/deepseek-v4.1-flash';
+// Millionths of a ruble per token. Flash rates rounded up for reservations.
+const rates=new Map([
+  ['openai/gpt-6.3-astra',{input:2100,output:8400,tariff:'proxy-astra-2026-12-13'}],
+  [deepSeekModel,{input:30,output:110,tariff:'proxy-deepseek-flash-2026-12-15'}],
+]);
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const day=()=>new Date().toISOString().slice(0,10);
 export const limit=150_000_000; // integer millionths of a ruble
@@ -123,8 +128,8 @@ export function ledger(directory,accountPath,sharedLimit=limit){
           ?'На проверку игры не хватило общего бюджета. Создание уже могло быть оплачено.'
           :'Общего бюджета не хватает на этот запрос. Попытка сохранена. Можно играть без ИИ.');
         return db.prepare(`INSERT INTO charges(operation,stage,model,tariff,started,state,reserved,epoch)
-          VALUES(?,?,?,'proxy-astra-2026-12-13',?,'pending',?,(SELECT epoch FROM money WHERE id=1))`)
-          .run(op.id,stage,model,Date.now(),reserved).lastInsertRowid;
+          VALUES(?,?,?,?,?,'pending',?,(SELECT epoch FROM money WHERE id=1))`)
+          .run(op.id,stage,model,rates.get(model)?.tariff??'test',Date.now(),reserved).lastInsertRowid;
       });
       op.taken=true;
       return seq;
@@ -152,7 +157,7 @@ export function completePayment(status,value){
   return {status,value};
 }
 export function supported(router,model){
-  return router?.proxyApi===true&&model===pricedModel;
+  return router?.proxyApi===true&&rates.has(model);
 }
 
 // Built-in fetch also has a finite response-header timeout. Keep the TLS
@@ -185,10 +190,12 @@ export async function paidFetch(fetcher,url,options,stage){
   let seq;
   try{
     if(!ctx.op||url!=='https://api.proxyapi.ru/v1/chat/completions')throw denied('Нет проверенного тарифа для этой услуги.');
-    const {model,max_completion_tokens:output}=JSON.parse(options.body);
+    const {model,max_completion_tokens,max_tokens}=JSON.parse(options.body);
+    const output=model===deepSeekModel?max_tokens:max_completion_tokens;
     const input=Buffer.byteLength(options.body)+2048;
-    if(model!==pricedModel||input>100000||!Number.isInteger(output)||output<1||output>6000)throw denied('Не удалось подтвердить цену запроса.');
-    seq=ctx.book.hold(ctx.op,stage,model,input*2100+output*8400);
+    const rate=rates.get(model);
+    if(!rate||input>100000||!Number.isInteger(output)||output<1||output>6000)throw denied('Не удалось подтвердить цену запроса.');
+    seq=ctx.book.hold(ctx.op,stage,model,input*rate.input+output*rate.output);
     // Persist the full reservation before any byte leaves for the provider.
     await ctx.book.checkpoint?.();
   }catch(error){

@@ -1690,6 +1690,26 @@ test('Резерв рублей общий. После двух операций
   assert.equal(count,4);
   assert.equal(ledger(dir).remaining('ТестовыйИгрок'),2);
 });
+test('DeepSeek через ProxyAPI проверяет игру одним ключом и сохраняет тариф обоих этапов',async t=>{
+  const config=providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock',LLM_MODEL:'deepseek/deepseek-v4.1-flash'});
+  const calls=[];
+  const {req,book}=await paidFixture(t,async(url,options)=>{
+    const data=JSON.parse(options.body);
+    calls.push(data.max_tokens);
+    assert.equal(url,'https://api.proxyapi.ru/v1/chat/completions');
+    assert.equal(options.headers.authorization,'Bearer mock');
+    assert.equal(data.model,config.model);
+    assert.equal(data.response_format.type,'json_object');
+    assert.match(data.messages[0].content,/JSON/);
+    return reply88(0.1);
+  },config);
+  assert.equal((await req('game-specs',idea88)).status,200);
+  assert.deepEqual(calls,[6000,1300]);
+  assert.equal(book.status().spent,200000);
+  assert.ok(book.journal().every(x=>x.tariff.includes('deepseek')&&x.reserved<1000000));
+  assert.equal(providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock'}).model,'openai/gpt-6.3-astra');
+});
+
 test('Медленный матч: ждём оба этапа без таймера и получаем один результат после переподключения',async t=>{
   const body={prompt:'Хочу играть в баскетбол 3 против 3, против нпс, игра будет длиться до 3 забитых мячей',requestId:'slow-match',useCloud:true};
   const signals=[];
