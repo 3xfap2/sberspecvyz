@@ -177,6 +177,7 @@ export async function paidFetch(fetcher,url,options,stage){
     try{meta=await response.clone().json();}catch{} // missing usage keeps the full reservation
     const content=meta?.choices?.[0]?.message?.content;
     if(stage==='igrolab_code'&&typeof content==='string')ctx.generated=content;
+    if(stage==='igrolab_review'&&ctx.generated&&typeof content==='string')ctx.generated=JSON.stringify({review:content.slice(0,1200),generation:ctx.generated});
     return response;
   }finally{
     if(!response||!response.ok||meta?.usage?.cost_rub==null)ctx.uncertain=true;

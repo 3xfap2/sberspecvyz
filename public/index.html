@@ -3163,7 +3163,7 @@
     }
 
     function closeGameModal() {
-      if (location.hash === '#dawn') history.replaceState(null, '', location.pathname + location.search);
+      if (['#dawn','#mars'].includes(location.hash)) history.replaceState(null, '', location.pathname + location.search);
       if (document.fullscreenElement === modalEl) document.exitFullscreen().catch(() => {});
       voiceInput.cancel();
       questSession?.abort();
@@ -3669,17 +3669,18 @@
       onRemix: (id, feedbackEl) => remixPublication(id, feedbackEl),
       onOpenOrigin: (remixOf, feedbackEl) => openRemixOrigin(remixOf, feedbackEl),
     });
-    async function openDawn() {
-      if (location.hash !== '#dawn') return;
+    async function openExampleGame() {
+      const demo=location.hash;
+      if (!['#dawn','#mars'].includes(demo)) return;
       try {
-        const { default: game } = await import('./dawn.mjs');
-        if (location.hash === '#dawn') openGameModal({ gameSpec: game, title: game.title, badge: 'Приключение · 3D' });
+        const { default: game } = await (demo==='#mars'?import('./mars.mjs'):import('./dawn.mjs'));
+        if (location.hash === demo) openGameModal({ gameSpec: game, title: game.title, badge: demo==='#mars'?'Демо · ИИ с ручной доработкой':'Приключение · 3D' });
       } catch {
         window.alert('Не удалось загрузить приключение. Обнови страницу.');
       }
     }
-    window.addEventListener('hashchange', openDawn);
-    openDawn();
+    window.addEventListener('hashchange', openExampleGame);
+    openExampleGame();
     bindStudioScroll();
     renderArcade();
     refreshShowcase();

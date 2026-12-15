@@ -440,3 +440,24 @@ test('Потерянный маршрут восстанавливается п�
   assert.ok(verifyProgram(game.program).steps>=3);
   assert.equal(await writeGame(mock([{...level,code:level.code.replace('win(', 'lose(')}])),null);
 });
+
+test('РобоМарс — прыжки, смена транспорта, возврат к роботу и финальная эвакуация',async()=>{
+  const {default:game}=await import('./public/mars.mjs');
+  assert.equal((await assess(game)).status,'passed');
+  const run=createRun(game);
+  let rode=false,returned=false,height=0;
+  const proof=await simulate(game.program,'reference',({dx,dz,action,dt})=>{
+    run.step(dx,dz,action,dt);
+    const vehicle=run.objects.get('vehicle');
+    height=Math.max(height,run.state.y);
+    if(vehicle.visible){
+      rode=true;
+      assert.ok(Math.hypot(vehicle.x-run.state.x,vehicle.z-run.state.z)<.1);
+    }else if(rode)returned=true;
+  });
+  assert.equal(proof.outcome,'win');
+  assert.ok(height>3&&rode&&returned&&run.waiting);
+  run.step(0,0,true,.05);
+  assert.equal(run.index,1);
+  assert.equal(game.stages.at(-1).tasks.at(-1),'rescue');
+});

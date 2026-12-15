@@ -243,6 +243,10 @@ export function programScene(ctx) {
       cylinder(.91,.03,0,.085,0,'#ff6817',.88,root);
       ring(.67,.05,0,.11,0,'#ffbb34',root);
       for(let j=0;j<4;j++)ball(.13,.21*Math.cos(j*2.3),.105,.21*Math.sin(j*2.3),'#ffbc32',root,true);
+    }else if(kind==='box'&&o.id.startsWith('choc')){
+      box(1.7,.28,.7,0,.2,0,'#532c20',root);
+      for(const x of [-.6,-.2,.2,.6])box(.36,.14,.62,x,.38,0,'#a85d36',root);
+      box(.65,.46,.74,.56,.27,0,'#ffb328',root);
     }else if(kind==='box')box(1,1,1,0,.5,0,'#e98a52',root);
     else if(kind==='star'||kind==='crystal'){
       for(let i=0;i<3;i++)box(.19,.95,.21,0,.65,0,kind==='star'?'#ffc000':'#8c65f5',root,true).rotation.z=i*Math.PI/3;
@@ -376,7 +380,9 @@ export function programScene(ctx) {
     if(shadows)scene.shadowsEnabled=!low;
     const taxi=objects.get('m0_taxi')||objects.get('m1_taxi')||objects.get('m2_taxi');
     const driving=taxi&&/^m[0-2]_spot[0-2]$/.test(program.focus?.id)&&Math.hypot(taxi.x-state.x,taxi.z-state.z)<.1;
-    hero.setEnabled(!driving);
+    const vehicle=objects.get('vehicle');
+    const riding=vehicle?.visible&&vehicle.model==='space_spacetruck'&&Math.hypot(vehicle.x-state.x,vehicle.z-state.z)<.1;
+    hero.setEnabled(!driving&&!riding);
     if(driving&&(dx||dz))taxi.angle=Math.atan2(dx,dz);
     for(const {o,root,animate,responsive,scale,base,disc} of nodes){
       const inView=o.visible&&(!wide||Math.hypot(o.x-state.x,o.z-state.z)<(low?29:49));
