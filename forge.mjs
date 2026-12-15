@@ -214,7 +214,10 @@ async function campaignEvidence(game){
 
 
 function makeGame(data,world,difficulty,prompt='',current,drawings=[]){
-  const stages=data.stages===undefined||Array.isArray(data.stages)&&!data.stages.length?null:parseStages(data.stages,suitableText);
+  let stages=data.stages===undefined||Array.isArray(data.stages)&&!data.stages.length?null:parseStages(data.stages,suitableText);
+  if(!current&&stages?.at(-1).tasks[0]==='football'&&!/футбол(?!к)|soccer|football/iu.test(prompt)){
+    stages=stages.length>1?stages.slice(0,-1):null;
+  }
   const {program,run}=repairProgram(data);
   const need=wants(prompt);
   const plan=data.director||current?.director;
@@ -238,7 +241,8 @@ function makeGame(data,world,difficulty,prompt='',current,drawings=[]){
   }
   if(need.paths&&!game.director?.paths.length||need.boss&&!game.director?.boss||
     need.npc&&!game.director?.cast.some(c=>c.role==='npc')||
-    need.boss===false&&stages?.some(s=>s.tasks.some(k=>guardians.includes(k))))throw Error('Не учтена просьба игрока');
+    need.boss===false&&(stages?.some(s=>s.tasks.some(k=>guardians.includes(k)))||
+      game.director?.paths.some(p=>guardians.includes(p.task))))throw Error('Не учтена просьба игрока');
   return {game,run};
 }
 

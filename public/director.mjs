@@ -25,7 +25,8 @@ export function readDirector(raw,program){
   const scene=createProgram(program.code);
   const {paths=[],cast=[],boss=null}=raw;
   check(Array.isArray(paths)&&[0,2].includes(paths.length)&&Array.isArray(cast)&&cast.length<=8);
-  const out={paths:paths.map(p=>({label:line(p.label,22),task:pick(p.task,pathTasks),
+  const allowed= boss ? pathTasks : [...pathTasks,...guardians];
+  const out={paths:paths.map(p=>({label:line(p.label,22),task:pick(p.task,allowed),
     story:line(p.story,100),ending:line(p.ending,85)}))};
   if(paths.length){
     for(const k of ['task','label','ending'])check(out.paths[0][k].toLowerCase()!==out.paths[1][k].toLowerCase());

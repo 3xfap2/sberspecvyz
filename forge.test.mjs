@@ -129,6 +129,15 @@ function tick(){
 }`,
   test:['ship','beacon','ship'].map(to=>({to,press:to==='beacon',wait:0})),
 };
+test('Хранитель в одной ветке без общего босса и лишнего футбольного матча',async()=>{
+  const paths=[{...director.paths[0],task:'storm'},director.paths[1]];
+  const scene={...example,director:{question:director.question,paths,boss:null,cast:[]},
+    stages:[{tasks:['football'],time:'day',weather:'clear',story:'Матч'}]};
+  const game=await writeGame({...mock([scene,{critical:'none',fixes:[],reason:''}]),prompt:'Помоги хранителю или зажги огни'});
+  assert.equal(game.director.paths[0].task,'storm');
+  assert.equal(game.stages,undefined);
+  assert.equal((await assess(game)).alternate.outcome,'win');
+});
 function mock(responses){
   const messages=[];
   return {messages, key:'test',model:'fake',prompt:'Построй маяк в космосе',difficulty:'normal',router:{timeout:2000,retries:0},
