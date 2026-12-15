@@ -464,12 +464,49 @@
     }
 
     .gen-bar.is-running { display: flex; }
-    #labWait { margin:12px 0; padding:16px; border-radius:20px; background:#ece9ff; color:#211757; text-align:center }
-    #labWait button { border:0; background:transparent; cursor:pointer; padding:6px; min-height:52px; font-size:26px }
-    #labWait button:focus-visible { outline:3px solid #5531d5 }
-    #labWait img { vertical-align:middle; width:64px; height:56px; object-fit:contain }
-    @media(prefers-reduced-motion:no-preference){#labWait img{animation:labFloat 2s ease-in-out infinite alternate}}
-    @keyframes labFloat {to{transform:translateY(-7px) rotate(6deg)}}
+    html:has(#labWait[open]) { overflow:hidden }
+    #labWait {
+      width:94vw; height:92vh; height:92dvh; max-width:none; max-height:none;
+      margin:auto; padding:clamp(12px,2.4vmin,30px); border:0; border-radius:28px;
+      background:#f7f7ff; color:var(--ink); box-shadow:0 20px 80px #130a4d66;
+    }
+    #labWait[open] { display:grid; grid-template-rows:auto minmax(100px,1fr) auto; gap:clamp(10px,2vh,22px) }
+    #labWait::backdrop { background:#151039a8 }
+    .wait-row { display:flex; align-items:center; justify-content:space-between; gap:10px }
+    #waitTitle { font-size:clamp(21px,4vmin,40px); line-height:1.1; font-weight:950; margin:0 }
+    #waitClose { flex:none; width:46px; height:46px; padding:0; font-size:26px }
+    #starSlots {
+      position:relative; isolation:isolate; overflow:hidden; border-radius:20px;
+      background:radial-gradient(ellipse at 75% 115%,#9374ef,transparent 58%),
+        radial-gradient(ellipse at 0 0,#4256bc,transparent 58%),#251953;
+    }
+    #starSlots::before {
+      content:""; position:absolute; inset:0;
+      background:radial-gradient(circle,#fff 1px,transparent 1.7px) 0 0/103px 127px,
+        radial-gradient(circle,#c6dbff 1.5px,transparent 2px) 25px 42px/159px 147px,
+        radial-gradient(circle,#ffffff99 1px,transparent 1.4px) 4px 9px/71px 83px;
+    }
+    .wait-sky { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+    #catchStar {
+      position:absolute; width:clamp(60px,12vmin,110px); aspect-ratio:1; padding:4px;
+      border:0; background:transparent; cursor:pointer; touch-action:manipulation;
+      border-radius:50%; filter:drop-shadow(0 0 14px #ffe89499);
+    }
+    #catchStar:focus-visible { outline:3px solid white }
+    #catchStar svg { display:block; width:100%; height:100% }
+    #starScore { flex:none; padding:8px 14px; background:#e9e5ff; border-radius:16px; font-weight:900; color:#4523ba }
+    .wait-note { font-size:clamp(13px,2vmin,17px); font-weight:700 }
+    #waitResume { position:fixed; z-index:90; right:16px; bottom:calc(18px + env(safe-area-inset-bottom)) }
+    #waitResume[hidden] { display:none }
+    @media(max-width:600px){
+      #labWait { width:96vw; height:96dvh; border-radius:20px }
+      .wait-row:last-child { flex-direction:column; text-align:center }
+      #waitResume { bottom:calc(88px + env(safe-area-inset-bottom)) }
+    }
+    @media(prefers-reduced-motion:no-preference){
+      #catchStar svg { animation:labFloat 1.6s ease-in-out infinite alternate }
+    }
+    @keyframes labFloat {to{transform:translateY(-3px) rotate(7deg)}}
 
     .gen-track {
       flex: 1;
@@ -1581,10 +1618,6 @@
                     <span>Собираем твою игру...</span>
                     <div class="gen-track"></div>
                   </div>
-                  <aside id="labWait" hidden>
-                    <img src="assets/space-cat.webp" alt=""><b>Пока ИИ строит мир, поймай звезду!</b>
-                    <div id="starSlots"></div><span id="starScore" aria-live="polite">Звёзд собрано 0</span>
-                  </aside>
                   <div id="cabCreateFeedback" class="studio-feedback" role="status"></div>
                 </form>
 
@@ -1819,6 +1852,36 @@
       </section>
     </div>
   </main>
+  <button type="button" class="btn btn--accent" id="waitResume" aria-haspopup="dialog" hidden>★ Вернуться к звёздам</button>
+  <dialog id="labWait" aria-labelledby="waitTitle" aria-describedby="waitNote">
+    <div class="wait-row">
+      <h2 id="waitTitle">Поймай звезду!</h2>
+      <button type="button" class="btn btn--outline" id="waitClose" aria-label="Свернуть мини-игру" autofocus>×</button>
+    </div>
+    <div id="starSlots">
+      <svg class="wait-sky" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M-50 415 Q215 -90 605 212 T1100 86 M-20 174 Q250 552 530 350 T1040 360" stroke="#cbc5ff" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 12" fill="none"/>
+        <g transform="translate(331 400) rotate(-23)">
+          <circle r="63" fill="#ef997f"/><path d="M-61 -14 Q0 5 61 -14 M-51 -34 Q0 -20 51 -34" stroke="#ffca99" stroke-width="10" fill="none"/>
+          <path d="M-61 -13 C-222 9 222 38 61 -13" stroke="#ffd99e" stroke-width="10" fill="none"/>
+        </g>
+        <g transform="translate(686 86)"><circle r="39" fill="#77d9d4"/><path d="M-25 -30 Q-37 13 32 22 A39 39 0 0 1 -25 -30" fill="#51a4c7"/>
+          <circle cx="7" cy="-14" r="9" fill="#55b5bc"/><circle cx="17" cy="3" r="5" fill="#55b5bc"/></g>
+        <path d="M437 90l4 14 14 4-14 4-4 14-4-14-14-4 14-4z M580 383l3 10 10 3-10 3-3 10-3-10-10-3 10-3z" fill="#fff3cd"/>
+      </svg>
+      <button type="button" id="catchStar" aria-label="Поймать звезду">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M45 10 Q50 1 55 10 L67 34 92 38 Q100 40 94 47 L75 65 79 90 Q80 97 72 94 L50 82 28 94 Q20 97 21 90 L25 65 6 47 Q0 40 8 38 L33 34Z" fill="#ffda40" stroke="#ffae25" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M12 43L37 39 49 15" fill="none" stroke="#fff4a8" stroke-linecap="round" stroke-width="5"/>
+          <path d="M37 50v5m26-5v5M44 62q6 7 12 0" fill="none" stroke="#533271" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="wait-row">
+      <span id="starScore" aria-live="polite">Звёзд собрано 0</span>
+      <span class="wait-note" id="waitNote">ИИ создаёт игру. Можно свернуть это окно и оставить вкладку открытой.</span>
+    </div>
+  </dialog>
 
   <!-- ========================================================================
        ФУТЕР
@@ -2890,23 +2953,23 @@
       feedback.className = 'studio-feedback';
       feedback.textContent = '';
       const panel=document.getElementById('labWait');
+      const resume=document.getElementById('waitResume');
       if(!alternative&&document.getElementById('useCloud').checked){
-        panel.hidden=false;
-        const slots=document.getElementById('starSlots');
-        let score=0,star=2;
+        const star=document.getElementById('catchStar');
+        let score=0,cell=7;
         const paint=()=>{
           document.getElementById('starScore').textContent='Звёзд собрано '+score;
-          slots.replaceChildren(...Array.from({length:5},(_,i)=>{
-            const target=document.createElement('button');
-            target.type='button';
-            target.textContent=i===star?'⭐':'·';
-            target.setAttribute('aria-label',i===star?'Поймать звезду':'Пустая орбита');
-            target.disabled=i!==star;
-            target.onclick=()=>{score++;star=(star+1+Math.floor(Math.random()*4))%5;paint();};
-            return target;
-          }));
+          const x=(cell%5)/4,y=Math.floor(cell/5)/2;
+          star.style.left=(5+90*x)+'%';
+          star.style.top=(5+90*y)+'%';
+          star.style.transform='translate('+(-100*x)+'%,'+(-100*y)+'%)';
         };
+        star.onclick=()=>{score++;cell=(cell+1+Math.floor(Math.random()*14))%15;paint();};
+        document.getElementById('waitClose').onclick=()=>panel.close();
+        panel.onclose=()=>{if(!panel.open)resume.hidden=false;};
+        resume.onclick=()=>{resume.hidden=true;panel.showModal();};
         paint();
+        panel.showModal();
       }
       progress.classList.add('is-running');
       const waiting = setTimeout(() => {
@@ -2922,6 +2985,8 @@
         feedback.textContent = 'Игра сохранена в «Моих играх».';
         feedback.className = 'studio-feedback studio-feedback--ok';
         const {plan,comparePlan}=await toolsPlan;
+        panel.onclose=null;
+        panel.close();
         openGameModal({...buildPreviewGame(draft),review:comparePlan(plan(idea,null,choices.difficulty),result.game)});
         document.getElementById('ideaPlan').replaceChildren();
         return true;
@@ -2941,7 +3006,9 @@
         return false;
       } finally {
         clearTimeout(waiting);
-        panel.hidden=true;
+        panel.onclose=null;
+        panel.close();
+        resume.hidden=true;
         progress.classList.remove('is-running');
         studioControls?.lockButtons(false);
       }

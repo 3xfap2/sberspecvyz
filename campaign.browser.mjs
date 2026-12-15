@@ -146,8 +146,36 @@ export async function checkCampaign({evaluate,send,until,pause,screenshot}){
   const human=process.argv.includes('--human');
   const prompt=human?'Мальчик играет в футбол у вулкана':'Я динозавр, играю в футбол против роботов у вулкана';
   await evaluate("document.getElementById('cabIdeaInput').value="+JSON.stringify(prompt)+";void 0");
+  await evaluate(`{
+    const original=window.fetch;
+    window.orders=0;
+    window.fetch=async (url,options)=>{
+      if(url==='/api/v1/game-specs'){
+        window.orders++;
+        await new Promise(resolve=>window.finishOrder=()=>{window.fetch=original;resolve();});
+      }
+      return original(url,options);
+    };
+    document.getElementById('cloudChoice').hidden=false;
+    document.getElementById('useCloud').checked=true;
+  }`);
   await click('#cabCreateSubmit');
+  await until("labWait.open && window.orders===1");
+  for(const [w,h,mobile] of [[1280,800,false],[390,844,true],[844,390,true]]){
+    await size(w,h,mobile);
+    assert.ok(await evaluate("labWait.offsetWidth>=innerWidth*.9 && labWait.offsetHeight>=innerHeight*.9 && labWait.scrollHeight<=labWait.clientHeight+1"));
+    await screenshot('stars-'+w);
+    await click('#catchStar');
+    await click('#waitClose');
+    await until("!labWait.open && !waitResume.hidden");
+    await click('#waitResume');
+    await until('labWait.open');
+  }
+  assert.equal(await evaluate('starScore.textContent'),'Звёзд собрано 3');
+  await size(1280,800);
+  await evaluate('window.finishOrder()');
   await until("activeGame?.gameSpec?.season==='campaign'&&questStatus.textContent.includes('форму')&&!!connectedWorld");
+  assert.ok(await evaluate('!labWait.open && waitResume.hidden && window.orders===1'));
   assert.equal(await evaluate('activeGame.gameSpec.hero'),human?'footballer':'trex');
   assert.equal(await evaluate('activeGame.gameSpec.world.biome'),'volcano');
   await screenshot('api-drill');
