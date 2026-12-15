@@ -21,7 +21,7 @@ Invoke-BuildStep "$Tools/aapt2.exe" compile --dir "$dir/res" -o "$dir/res.zip"
 $web=Join-Path $PSScriptRoot '../public'
 [void][IO.Directory]::CreateDirectory("$dir/assets/assets/3d")
 [void][IO.Directory]::CreateDirectory("$dir/assets/vendor")
-foreach($file in @('offline.html','credits.html','design.css','offline.css','music.js','device.js','*.mjs')){
+foreach($file in @('offline.html','sky.html','credits.html','design.css','offline.css','music.js','device.js','*.mjs')){
   Copy-Item -Path "$web/$file" -Destination "$dir/assets"
 }
 Copy-Item -Path "$web/assets/nunito*.woff2" -Destination "$dir/assets/assets"

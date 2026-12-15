@@ -106,6 +106,10 @@ class MainActivity : Activity() {
         }
         menu.addView(message)
         menu.addView(Button(this).apply {
+            text = "Острова тёплого ветра"
+            setOnClickListener { open(offline + "/sky.html") }
+        })
+        menu.addView(Button(this).apply {
             text = "Играть без сети"
             setOnClickListener { open(offline + "/offline.html") }
         })
@@ -125,7 +129,7 @@ class MainActivity : Activity() {
                 page.post {
                     if (isDestroyed || page.visibility != View.VISIBLE) return@post
                     val url = page.url ?: return@post
-                    if (url == offline + "/offline.html" || local(Uri.parse(url))) orientGame(active)
+                    if (url == offline + "/offline.html" || url == offline + "/sky.html" || local(Uri.parse(url))) orientGame(active)
                 }
             }
         }, "IgrolabOrientation")
@@ -142,7 +146,7 @@ class MainActivity : Activity() {
                     open(host.toString())
                     return true
                 }
-                return !local(r.url) && r.url.toString()!=offline+"/credits.html"
+                return !local(r.url) && r.url.toString() !in listOf(offline+"/credits.html",offline+"/sky.html",offline+"/offline.html")
             }
             override fun onReceivedHttpError(v: WebView,r: WebResourceRequest,response: WebResourceResponse) {
                 if(r.isForMainFrame && response.statusCode>=400) showMenu(true)

@@ -195,7 +195,40 @@ try {
   assert.equal(await evaluate("document.querySelector('.hero-art-slots')"), null);
   assert.equal(await evaluate("document.querySelectorAll('#arcadeGrid > button.game-card').length"), 3);
   assert.doesNotMatch(await evaluate("document.querySelector('#arcadeGrid').textContent"), /Играть/);
-  if(process.argv.includes('--voice-local')){
+  if(process.argv.includes('--sky')){
+    await send('Page.navigate',{url:url+'sky.html'});
+    await until("document.querySelector('canvas[data-ready]')");
+    await screenshot('archipelago');
+    const keySky=(code,held)=>send('Input.dispatchKeyEvent',{type:held?'keyDown':'keyUp',code});
+    await keySky('KeyW',true);
+    await until("!document.getElementById('action').hidden");
+    await keySky('KeyW',false);
+    await keySky('KeyE',true);
+    await keySky('KeyE',false);
+    await until("document.getElementById('chapter').textContent.endsWith('2/10')");
+    await keySky('Space',true);
+    await until("document.getElementById('range').textContent.includes('ниже')");
+    await keySky('Space',false);
+    await pause(450);
+    await screenshot('soaring');
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:700,y:390,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:518,y:465,buttons:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:518,y:465,button:'left',clickCount:1});
+    await pause(500);
+    await screenshot('windmill');
+    await send('Page.navigate',{url:url+'sky.html'});
+    await until("document.querySelector('canvas[data-ready]') && document.getElementById('chapter').textContent.endsWith('1/10')");
+    await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,mobile:true,deviceScaleFactor:1});
+    await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+    await pause(600);
+    await screenshot('dragon-mobile');
+    const up=await evaluate("(()=>{const r=document.querySelector('[data-key=Space]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[up]});
+    await until("document.getElementById('range').textContent.includes('ниже')");
+    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await until("!document.querySelector('[data-key=Space]').classList.contains('active')");
+    assert.deepEqual(errors,[]);
+  }else if(process.argv.includes('--voice-local')){
     const uploads=[];
     await send('Network.enable');
     socket.addEventListener('message',({data})=>{
