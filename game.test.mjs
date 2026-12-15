@@ -1690,6 +1690,19 @@ test('Резерв рублей общий. После двух операций
   assert.equal(count,4);
   assert.equal(ledger(dir).remaining('ТестовыйИгрок'),2);
 });
+test('Отказ ProxyAPI в доступе отличаем от таймаута, не раскрываем сырые ошибки и не повторяем оплату',async t=>{
+  let calls=0;
+  const {req}=await paidFixture(t,async()=>{calls++;return Response.json({error:{message:'Model not allowed'},private:'secret'},{status:403})});
+  for(let i=0;i<2;i++){
+    const response=await req('game-specs',idea88);
+    const result=await response.json();
+    assert.equal(result.error.code,'provider_access_denied');
+    assert.match(result.error.message,/модели/);
+    assert.doesNotMatch(JSON.stringify(result),/secret/);
+  }
+  assert.equal(calls,1);
+});
+
 test('DeepSeek через ProxyAPI проверяет игру одним ключом и сохраняет тариф обоих этапов',async t=>{
   const config=providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock',LLM_MODEL:'deepseek/deepseek-v4.1-flash'});
   const calls=[];

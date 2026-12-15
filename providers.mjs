@@ -81,12 +81,19 @@ export async function chat({ key, model, instructions, input, name, schema, fetc
       if (choice?.finish_reason !== 'stop' || choice.message?.refusal) return null;
       try { return JSON.parse(choice.message.content); } catch { return null; }
     }
+    if(router.proxyApi && response?.status===403){
+      const detail=await response.json().catch(()=>null);
+      const reason=detail?.error?.message ?? detail?.detail ?? detail?.message;
+      let message='ProxyAPI ограничил доступ (403). Администратору нужно проверить разрешения ключа.';
+      if(reason==='Model not allowed')message='ProxyAPI запретил доступ к выбранной модели. Администратору нужно разрешить её в настройках ключа.';
+      if(reason==='IP address not allowed')message='ProxyAPI отклонил адрес сервера. Администратору нужно проверить список разрешённых IP.';
+      throw Object.assign(new GenerationError(message),{accessDenied:true});
+    }
     await response?.body?.cancel();
     if (router.proxyApi && response) {
       const messages = {
         401: 'ProxyAPI не принял ключ. Проверь настройки подключения.',
         402: 'Не хватает средств или исчерпан лимит расходов. Проверь баланс и бюджет ключа ProxyAPI.',
-        403: 'ProxyAPI ограничил доступ. Проверь разрешения ключа для этой модели.',
         429: 'ProxyAPI получил слишком много запросов. Подожди немного.',
         504: 'ProxyAPI прервал ожидание ответа (504). Запрос мог быть оплачен. Автоматического повтора не будет.',
       };

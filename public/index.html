@@ -2439,6 +2439,7 @@
           continue;
         }
         if(key&&result.data?.game)saveReceipts.set(result.data,key);
+        else if(key&&result.error?.code==='provider_access_denied')sessionStorage.removeItem(key);
         else if(key&&(result.uncertain||response.status>=500)){
           if(confirm('Запрос мог быть оплачен. Разрешить новую платную попытку при следующем нажатии?'))sessionStorage.removeItem(key);
         }else if(key&&response.status<500)sessionStorage.removeItem(key);

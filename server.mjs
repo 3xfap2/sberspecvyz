@@ -442,6 +442,8 @@ export function app({
               const drawings=['hero','enemy','item','decor'].filter(k=>Array.isArray(body.drawings)&&body.drawings.includes(k));
               game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,drawings,longPlay:true,onReject:message=>{rejection=message;}}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
             } catch (failure) {
+              if(failure instanceof GenerationError && failure.accessDenied)
+                return respond(response,502,{error:{message:failure.message,code:'provider_access_denied'}});
               if(failure instanceof GenerationError) return error(response,502,failure.message);
               if(demo){error(response,422,'Не получилось пройти этапы вместе. Попробуй другую комбинацию.');return;}
               error(response,502,'Генератор не ответил. Попробуй ещё раз.'); return;
