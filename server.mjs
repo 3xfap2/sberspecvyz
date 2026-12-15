@@ -407,17 +407,17 @@ export function app({
             const status=await generationStatus();
             if(status!==200){generationError(status);return;}
             const level=body.difficulty===undefined && current ? current.difficulty : difficulty;
-            let game;
+            let game,rejection;
             try {
               const drawings=['hero','enemy','item','decor'].filter(k=>Array.isArray(body.drawings)&&body.drawings.includes(k));
-              game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,drawings,longPlay:true}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
+              game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,drawings,longPlay:true,onReject:message=>{rejection=message;}}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
             } catch (failure) {
               if(failure instanceof GenerationError) return error(response,502,failure.message);
               if(demo){error(response,422,'Не получилось пройти этапы вместе. Попробуй другую комбинацию.');return;}
               error(response,502,'Генератор не ответил. Попробуй ещё раз.'); return;
             }
             if(!game || !parseGame(game)){
-              error(response,422,'Игра не прошла проверку. Уточни цель игры. Автоматического повтора не будет.'); return;
+              error(response,422,(rejection||'Игра не прошла проверку. Уточни цель игры.')+' Автоматического повтора не будет.'); return;
             }
             if(demo && current && current.program.code===game.program.code && current.hero===game.hero && JSON.stringify(current.world)===JSON.stringify(game.world)){
               if(mixed){error(response,422,'Попробуй изменить героя, время суток или добавить другой этап.');return;}

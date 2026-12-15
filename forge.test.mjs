@@ -408,3 +408,22 @@ test('Запрос про батут на Марсе укладывается в
     }});
   assert.ok(checked);
 });
+
+test('Проверка дожидается приземления на батуте без нового запроса за кодом',async()=>{
+  const level={...example,code:`let n=0;
+    function setup(){arena(36);spawn("pad","pad",0,10,3);spawn("bar","box",0,10,1);
+      lift("bar",3);spawn("gate","ring",14,20,2);focus("pad");hint("Прыгни на батуте");}
+    function tick(){
+      if(near("pad",1)&&action)jump(13);
+      if(near("pad",1)&&y>3&&n==0){n=1;hide("bar");score(10);focus("gate");}
+      if(n==1&&near("gate",1))win("Готово!");
+    }`,test:[{to:'pad',press:true,wait:0},{to:'gate',press:false,wait:0}]};
+  const source=mock([level,{ok:true,reason:''}]);
+  const game=await writeGame(source);
+  assert.equal(game.program.code,level.code);
+  assert.equal(game.program.test[0].wait,1.4);
+  assert.equal(source.messages.length,2);
+  const reasons=[];
+  assert.equal(await writeGame({...mock([level]),longPlay:true,onReject:m=>reasons.push(m)}),null);
+  assert.match(reasons[0],/длительность/);
+});

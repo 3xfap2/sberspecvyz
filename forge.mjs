@@ -49,7 +49,7 @@ const reviewInstructions='Ты тестировщик детских игр. Д�
 // Never evaluate generated JS, alter strings or change the victory condition.
 function repairProgram(data){
   const program={v:1,code:data.code,test:data.test};
-  let separators=0,visuals=0;
+  let separators=0,visuals=0,waited=false;
   for(;;){
     try{return {program,run:verifyProgram(program,suitableText)};}
     catch(error){
@@ -65,6 +65,11 @@ function repairProgram(data){
         const safe='max('+error.min+',min('+error.max+','+code.slice(start,end)+'))';
         program.code=code.slice(0,start)+safe+code.slice(end);
         visuals++;
+      }else if(!waited&&error.message.startsWith('Маршрут не привёл к победе')&&/\bjump\s*\(/.test(code)){
+        // A jump at maximum speed (14) takes under 1.4 seconds at gravity 22.
+        // Retry the local walkthrough only. Never change the game or the win condition.
+        waited=true;
+        program.test=program.test.map(step=>step.press&&step.wait===0?{...step,wait:1.4}:step);
       }else throw error;
     }
   }
@@ -138,7 +143,7 @@ function checkLength(game,run,prompt,current){
   if(moving<1800||steps<8)throw Error('Слишком коротко. Сейчас '+Math.round(moving/20)+' с активности и '+steps+' шагов. Нужно 90 с и 8 шагов. Добавь разные этапы по сюжету.');
 }
 
-export async function writeGame({key,model,router,prompt,current,difficulty,memory,drawings=[],longPlay=false,fetcher=fetch}){
+export async function writeGame({key,model,router,prompt,current,difficulty,memory,drawings=[],longPlay=false,onReject=()=>{},fetcher=fetch}){
   const world=demoWorld(prompt,current?.world);
   if(!current)world.seed=randomInt(0x100000000);
   // Limit the model list in the prompt, not the renderer's asset library.
@@ -152,18 +157,22 @@ export async function writeGame({key,model,router,prompt,current,difficulty,memo
   if(drawings.length)input.drawings=drawings;
   const ask=(name,instructions,schema,input)=>chat({key,model,router:router.proxyApi?router:{...router,retries:0},fetcher,name,instructions,schema,input});
   const data=await ask('igrolab_code',instructions+campaignInstructions+direction+(memory?' Учитывай memory как факты прошлого приключения. Если это новая глава, продолжи сюжет с Мирой и учти выбор help (фонарь) или explore (атлас). Просьба игрока важнее.':''),schema,input);
-  if(!data)return null;
-  let game,campaign;
+  if(!data){onReject('Модель не вернула полную программу.');return null;}
+  let game,campaign,reason='Не удалось проверить правила или пройти первую сцену.';
   try{
     const scene=data.world===undefined?world:demoWorld(prompt,{...data.world,seed:world.seed});
     const built=makeGame({...data,hero:requestedHero(prompt,current)||current?.hero||roleHero(prompt)||data.hero},scene,difficulty,prompt,current,drawings);
     game=built.game;
+    reason="Не удалось подтвердить длительность или пройти все этапы.";
     if(longPlay)checkLength(game,built.run,prompt,current);
     if(current&&JSON.stringify(current)===JSON.stringify(game))return null;
+    reason='Не удалось подтвердить переход между этапами или диалог.';
     campaign=await campaignEvidence(game);
-  }catch{return null;}
+  }catch{onReject(reason);return null;}
   const judgment=await ask('igrolab_review',reviewInstructions+' Учитывай director: choices — альтернативы, boss — три фазы, blocks — этап автора. Проверь последствия выбора и уместность диалогов.',record({ok:bool,reason:str}),{prompt,current,game,campaign});
-  return judgment?.ok===true && typeof judgment.reason==='string' ? game : null;
+  if(judgment?.ok===true && typeof judgment.reason==='string')return game;
+  onReject('Проверка ИИ не подтвердила соответствие игры описанию.');
+  return null;
 }
 
 // A transparent, offline SDK example. No generated content is substituted for an API failure.
