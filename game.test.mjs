@@ -1667,6 +1667,9 @@ test('Финансовый журнал сохраняет отказ и оши�
   }
   assert.equal(calls,2);
   assert.equal(book.status().spent,2246912);
+  assert.equal(book.rejected().length,2);
+  assert.ok(book.rejected().some(row=>row.payload==='not json'));
+  assert.doesNotMatch(JSON.stringify(book.rejected()),/Bearer|ТестовыйИгрок/);
   assert.equal(ledger(dir).remaining('ТестовыйИгрок'),1);
   const rows=book.journal();
   assert.equal(rows[0].provider_id,'answer-88');
@@ -1794,4 +1797,33 @@ test('Переход с общей квоты переносит известн�
   book.resetAttempts();
   assert.equal(ledger(dir).remaining('Автор'),3);
   assert.equal(book.status().available,146000000);
+});
+
+test('Бюджет одной операции ограничен даже при свободном общем остатке',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'igrolab-cap-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const book=ledger(dir,null,450000000);
+  for(const name of ['А','Б','В']){
+    const op=book.start(name,'id','game-specs',{});
+    book.settle(book.hold(op,'code','test',120000000),'received',{usage:{cost_rub:120}});
+    assert.throws(()=>book.hold(op,'review','test',30000001),/150/);
+    book.hold(op,'review','test',30000000);
+    assert.equal(book.remaining(name),2);
+  }
+  assert.equal(book.status().available,0);
+  assert.throws(()=>book.hold(book.start('Г','id','game-specs',{}),'code','test',1),/бюджета/);
+  assert.equal(book.remaining('Г'),3);
+});
+test('Резервная игра запускается по выбору, даже если передан флаг ИИ, без оплаты',async t=>{
+  let calls=0;
+  const {req,book}=await paidFixture(t,async()=>{calls++;return reply88(10)});
+  for(const prompt of ['Хочу прыгать на батуте на Марсе','Собираю радугу','Футбол','Курьер доставляет посылки']){
+    const response=await req('game-specs',{prompt,localAlternative:true,useCloud:true});
+    const result=await response.json();
+    assert.equal(response.status,200,JSON.stringify(result.error));
+    assert.equal(result.data.source,'demo');
+    assert.ok(parseGame(result.data.game));
+  }
+  assert.equal(calls,0);
+  assert.equal(book.journal().length,0);
 });

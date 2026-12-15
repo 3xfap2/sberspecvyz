@@ -98,7 +98,7 @@ export function app({
   const auth = createAuth({ accountPath });
   const roblox = cacheRobloxLookup(redisUrl, lookupRoblox);
   const appWrites = new Map(), worldWrites = new Map();
-  const book=ledger(dirname(catalogPath),accountPath);
+  const book=ledger(dirname(catalogPath),accountPath,store&&process.env.RENDER==='true'?450_000_000:undefined);
   if(store)book.checkpoint=store.save;
   // No verified ruble ceiling for images or speech. Use local previews and browser voice.
   if(!fixture){imageKey='';stt=null;}
@@ -312,7 +312,8 @@ export function app({
         let body;
         try { body = await readJson(request, ['/api/v1/games','/api/v1/game-specs'].includes(path) ? 32768 : 8192); }
         catch { error(response, 400, 'Запрос не удалось прочитать. Попробуй ещё раз.'); return; }
-        const key=store&&body.useCloud!==true?'':configuredKey;
+        const alternative=path==='/api/v1/game-specs'&&body.localAlternative===true;
+        const key=alternative||(store&&body.useCloud!==true)?'':configuredKey;
         if(key&&['/api/v1/game-specs','/api/v1/game-inspiration','/api/v1/game-surprise'].includes(path)){
           const id=body.requestId??(fixture?randomUUID():null);
           if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,96}$/.test(id))return error(response,400,'Обнови страницу перед созданием игры.');
@@ -390,6 +391,23 @@ export function app({
           }
           if (!suitableText(prompt, 300) || (body.current != null && !current)) {
             error(response, 422, 'Используй короткое описание без ссылок, контактов и неподходящих тем.'); return;
+          }
+          if(alternative){
+            if(current||body.worldId)return error(response,422,'Открой создание новой игры.');
+            const status=await generationStatus();
+            if(status!==200)return generationError(status);
+            const ids=missionIds(prompt);
+            const idea=ids.length&&ids.length<=3?prompt:
+              /марс|космо|планет|ракет/iu.test(prompt)?'Почини солнечные панели и отведи друзей к ракете':
+              /мор[ея]|океан|вод[ауе]/iu.test(prompt)?'Обменяй ракушки и почини маяк':'Пройди лабиринт и зажги фонари';
+            try{
+              const game=parseGame(prepareSeason(buildMissions(idea,null,difficulty)));
+              if(game&&(await world.diagnose(game)).status!=='blocked')
+                return respond(response,200,{data:{game,source:'demo'}});
+            }catch{
+              return error(response,422,'Не удалось собрать запасную игру. Выбери одно задание в каталоге.');
+            }
+            return error(response,422,'Выбери другое задание из каталога.');
           }
           const live = Boolean(router && key && (!current || current.program));
           const missions = current ? savedMissions(current) : missionIds(prompt);

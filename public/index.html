@@ -484,6 +484,7 @@
       animation: progressSlide 900ms var(--ease-editorial) infinite;
     }
 
+    #cabCreateFeedback button.btn { margin-top:10px; padding:10px 14px; background:#5034ce; border-radius:14px; color:white; white-space:normal; }
     .studio-feedback {
       min-height: 20px;
       font-size: 14px;
@@ -2424,7 +2425,9 @@
         else if(key&&(result.uncertain||response.status>=500)){
           if(confirm('Запрос мог быть оплачен. Разрешить новую платную попытку при следующем нажатии?'))sessionStorage.removeItem(key);
         }else if(key&&response.status<500)sessionStorage.removeItem(key);
-        if (!response.ok) throw new Error(result.error?.message || 'Что-то помешало запросу. Попробуй ещё раз.');
+        if (!response.ok) throw Object.assign(new Error(result.error?.message || 'Что-то помешало запросу. Попробуй ещё раз.'),{
+          offerDemo:path==='game-specs'&&body?.useCloud===true&&!body.current&&[422,429,502,503].includes(response.status)
+        });
         return result.data;
       }
       throw new Error('Игра ещё готовится. Повтори действие, чтобы получить тот же результат.');
@@ -2854,7 +2857,7 @@
       if (saved && inp.value.trim() === idea) inp.value = '';
     });
 
-    async function generateAndPlay(idea, feedback, progress, button) {
+    async function generateAndPlay(idea, feedback, progress, button, alternative=false) {
       if (button.disabled || studioBusy) return false;
       studioControls?.lockButtons(true);
       feedback.className = 'studio-feedback';
@@ -2867,8 +2870,8 @@
         const choices = studioControls ? studioControls.getChoices() : { difficulty: 'normal' };
         feedback.textContent = 'Придумываем правила и проверяем, можно ли победить…';
         const drawings=pixelArt.value();
-        const result = await gameApi('game-specs', { prompt: idea, ...choices, drawings:drawingRoles(drawings) }, 'useCloud');
-        const draft = await upsertDraft(idea, result, null, drawings);
+        const result = await gameApi('game-specs', { prompt: idea, ...choices, drawings:drawingRoles(drawings), ...(alternative?{localAlternative:true}:{}) }, alternative?null:'useCloud');
+        const draft = await upsertDraft(alternative?result.game.title:idea, result, null, drawings);
         pixelArt.clear();
         feedback.textContent = 'Игра сохранена в «Моих играх».';
         feedback.className = 'studio-feedback studio-feedback--ok';
@@ -2878,6 +2881,17 @@
         return true;
       } catch (failure) {
         feedback.textContent = failure instanceof TypeError ? 'Сервер недоступен. Попробуй ещё раз.' : failure.message;
+        if(failure.offerDemo){
+          const retry=document.createElement('button');
+          retry.type='button';
+          retry.className='btn btn--accent';
+          retry.textContent='Создать бесплатную версию из каталога';
+          retry.onclick=()=>{
+            document.getElementById('useCloud').checked=false;
+            generateAndPlay(idea,feedback,progress,button,true);
+          };
+          feedback.append(' Бесплатная версия может отличаться от задумки.',document.createElement('br'),retry);
+        }
         return false;
       } finally {
         clearTimeout(waiting);

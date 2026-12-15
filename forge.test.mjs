@@ -244,15 +244,18 @@ test('Игрок явно выбрал дракона, даже если мод�
   assert.equal(config.messages[1].game.hero,'dragon');
 });
 
-test('Короткий ответ отклоняется до рецензии без повторной генерации',async()=>{
+test('Короткая проходимая сцена получает продолжение без повторной генерации',async()=>{
   const game=buildMissions('Пройди лабиринт, зажги фонари и сыграй мелодию');
   const longer={...example,code:game.program.code,test:game.program.test,stages:[
     {tasks:['trade','bridge','lighthouse'],story:'Проведи корабль к маяку.',time:'night',weather:'fog'},
     {tasks:['solar','town','lantern'],story:'Верни свет на набережную.',time:'day',weather:'clear'}
   ]};
-  const short=mock([example,longer]);
-  assert.equal(await writeGame({...short,longPlay:true}),null);
-  assert.equal(short.messages.length,1);
+  const short=mock([example,{ok:true,reason:''}]);
+  const extended=await writeGame({...short,longPlay:true});
+  assert.equal(extended.program.code,example.code);
+  assert.ok(extended.stages.length>0);
+  assert.equal(short.messages.length,2);
+  assert.equal(short.messages[1].campaign.advanced,true);
   const source=mock([longer,{ok:true,reason:''}]);
   const result=await writeGame({...source,longPlay:true});
   assert.deepEqual(source.messages[1].campaign.nextStage,longer.stages[0].tasks);
@@ -424,6 +427,16 @@ test('Проверка дожидается приземления на бату
   assert.equal(game.program.test[0].wait,1.4);
   assert.equal(source.messages.length,2);
   const reasons=[];
-  assert.equal(await writeGame({...mock([level]),longPlay:true,onReject:m=>reasons.push(m)}),null);
+  assert.equal(await writeGame({...mock([level]),prompt:'Только батут',longPlay:true,onReject:m=>reasons.push(m)}),null);
   assert.match(reasons[0],/длительность/);
+});
+
+test('Потерянный маршрут восстанавливается по целям, победа остаётся обязательной',async()=>{
+  const level={...example,code:example.code.replace('hint("Подойди','focus("ship");hint("Подойди'),test:[{to:'unknown',press:true,wait:0}]};
+  const source=mock([level,{ok:true,reason:''}]);
+  const game=await writeGame(source);
+  assert.equal(game.program.code,level.code);
+  assert.deepEqual(game.program.test.map(t=>t.to),['ship','beacon','ship']);
+  assert.ok(verifyProgram(game.program).steps>=3);
+  assert.equal(await writeGame(mock([{...level,code:level.code.replace('win(', 'lose(')}])),null);
 });

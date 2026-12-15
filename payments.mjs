@@ -12,7 +12,8 @@ export const limit=150_000_000; // integer millionths of a ruble
 const unavailable='Не удалось сохранить резерв расходов. Запрос к ИИ не отправлен.';
 function denied(message=unavailable){return Object.assign(new Error(message),{billing:true});}
 
-export function ledger(directory,accountPath){
+export function ledger(directory,accountPath,sharedLimit=limit){
+  if(!Number.isSafeInteger(sharedLimit)||sharedLimit<0)throw Error('Неверный бюджет');
   const path=resolve(directory,'game-budget.sqlite');
   function transaction(fn){
     const db=new DatabaseSync(path);
@@ -24,6 +25,7 @@ export function ledger(directory,accountPath){
         CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY, digest TEXT, started INTEGER, status INTEGER, result TEXT);
         CREATE TABLE IF NOT EXISTS charges(seq INTEGER PRIMARY KEY, operation TEXT, stage TEXT, model TEXT, tariff TEXT,
           started INTEGER, state TEXT, reserved INTEGER, cost INTEGER, provider_id TEXT, input INTEGER, output INTEGER, epoch INTEGER);
+        CREATE TABLE IF NOT EXISTS rejected(operation TEXT PRIMARY KEY, created INTEGER, reason TEXT, payload TEXT);
         CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY,epoch INTEGER);
         INSERT OR IGNORE INTO money VALUES(1,1);`);
       if(!db.prepare("SELECT 1 FROM daily WHERE day='legacy'").get()){
@@ -52,7 +54,7 @@ export function ledger(directory,accountPath){
     const {spent,held}=db.prepare(`SELECT coalesce(sum(cost),0) spent,
       coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) held
       FROM charges WHERE epoch=(SELECT epoch FROM money WHERE id=1)`).get();
-    return {spent,held,available:limit-spent-held};
+    return {spent,held,available:sharedLimit-spent-held};
   }
   function take(db,owner,reserveAi){
     const date=day();
@@ -95,14 +97,23 @@ export function ledger(directory,accountPath){
         return {id,owner};
       });
     },
-    finish(op,status,value){
-      transaction(db=>db.prepare('UPDATE operations SET status=?, result=? WHERE id=? AND status IS NULL').run(status,JSON.stringify(value),op.id));
+    rejected:()=>transaction(db=>db.prepare('SELECT * FROM rejected ORDER BY created DESC').all()),
+    finish(op,status,value,payload){
+      transaction(db=>{
+        if(status>=400 && payload){
+          db.prepare('INSERT OR IGNORE INTO rejected VALUES(?,?,?,?)').run(op.id,Date.now(),String(value.error?.message||status).slice(0,200),payload.slice(0,24000));
+          db.exec('DELETE FROM rejected WHERE rowid NOT IN (SELECT rowid FROM rejected ORDER BY rowid DESC LIMIT 5)');
+        }
+        db.prepare('UPDATE operations SET status=?, result=? WHERE id=? AND status IS NULL').run(status,JSON.stringify(value),op.id);
+      });
     },
     // Used by offline integration fixtures which replace the entire provider.
     fixture(op,reserveAi){transaction(db=>take(db,op.owner,reserveAi));op.taken=true;},
     hold(op,stage,model,reserved){
       const seq=transaction(db=>{
         if(!op.taken)take(db,op.owner);
+        const {total}=db.prepare('SELECT coalesce(sum(coalesce(cost,reserved)),0) total FROM charges WHERE operation=?').get(op.id);
+        if(total+reserved>limit)throw denied('Запрос превышает лимит 150 ₽ на одну игру. Попробуй более короткое описание.');
         if(status(db).available<reserved)throw denied(op.taken
           ?'На проверку игры не хватило общего бюджета. Создание уже могло быть оплачено.'
           :'Общего бюджета не хватает на этот запрос. Попытка сохранена. Можно играть без ИИ.');
@@ -132,7 +143,7 @@ export function completePayment(status,value){
   if(!ctx?.op)return;
   if(ctx.blocked){status=429;value={error:{message:ctx.blocked}};}
   if(ctx.uncertain&&status>=400)value={...value,uncertain:true};
-  ctx.book.finish(ctx.op,status,value);
+  ctx.book.finish(ctx.op,status,value,ctx.generated);
   return {status,value};
 }
 export function supported(router,model){
@@ -164,6 +175,8 @@ export async function paidFetch(fetcher,url,options,stage){
   try{
     response=await fetcher(url,options);
     try{meta=await response.clone().json();}catch{} // missing usage keeps the full reservation
+    const content=meta?.choices?.[0]?.message?.content;
+    if(stage==='igrolab_code'&&typeof content==='string')ctx.generated=content;
     return response;
   }finally{
     if(!response||!response.ok||meta?.usage?.cost_rub==null)ctx.uncertain=true;
