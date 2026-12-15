@@ -13,10 +13,12 @@ export function estimateOutput(model,stage,bytes){
   if(stage==='igrolab_review')return flash?2048:1300;
   return 2000;
 }
+export const haikuModel='anthropic/claude-haiku-5-5';
 export const deepSeekModel='deepseek/deepseek-v4.1-flash';
 // Millionths of a ruble per token. Flash rates rounded up for reservations.
 const rates=new Map([
   ['openai/gpt-6.3-astra',{input:2100,output:8400,tariff:'proxy-astra-2026-12-13'}],
+  [haikuModel,{input:45,output:170,tariff:'proxy-haiku55-2026-12-15'}],
   [deepSeekModel,{input:30,output:110,tariff:'proxy-deepseek-flash-2026-12-15'}],
 ]);
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');

@@ -28,11 +28,11 @@ export async function rewind(s){
     frames=[]
     size=0
   }
-  for(const [dx,dz,action,dt,n] of prefix){
+  for(const [dx,dz,action,dt,n,jump] of prefix){
     let left=n
     while(left>0){
       const repeat=Math.min(left,1200-size)
-      frames.push({dx,dz,action,dt,repeat})
+      frames.push({dx,dz,action,dt,repeat,...jump&&{jump}})
       left-=repeat
       size+=repeat
       if(size===1200)await flush()

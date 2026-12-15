@@ -123,10 +123,10 @@ export async function connectWorld({game,login,signal,restart,update}){
     event(...events){return write('batch',{events:events.map(e=>({...e,id:token()}))});},
     async restore(program){
       let n=0;
-      for(const [x,z,action,dt,count] of state.programState.inputs){
+      for(const [x,z,action,dt,count,jump] of state.programState.inputs){
         for(let i=0;i<count;i++){
           if(signal.aborted)return;
-          program.step(x,z,action,dt);
+          program.step(x,z,action,dt,jump);
           if(++n%400===0)await new Promise(resolve=>setTimeout(resolve,0));
         }
       }
@@ -134,11 +134,11 @@ export async function connectWorld({game,login,signal,restart,update}){
       if(n!==p.steps||p.ended!==program.ended||p.player.x!==program.state.x||p.player.z!==program.state.z)
         throw new Error('MIGRATION_REQUIRED');
     },
-    frame(dx,dz,action,dt,ended){
+    frame(dx,dz,action,dt,ended,jump=false){
       if(locked)return;
       const last=frames.at(-1);
-      if(last&&last.dx===dx&&last.dz===dz&&last.action===action&&last.dt===dt)last.repeat++;
-      else frames.push({dx,dz,action,dt,repeat:1});
+      if(!jump&&last&&!last.jump&&last.dx===dx&&last.dz===dz&&last.action===action&&last.dt===dt)last.repeat++;
+      else frames.push({dx,dz,action,dt,repeat:1,...jump&&{jump}});
       if(++ticks>=90||ended)flush();
     }
   };

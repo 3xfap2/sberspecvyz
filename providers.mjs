@@ -1,4 +1,4 @@
-import { paidFetch, deepSeekModel } from './payments.mjs';
+import { paidFetch, deepSeekModel, haikuModel } from './payments.mjs';
 function integer(value, fallback, min, max) {
   const number = Number(value ?? fallback);
   if (!Number.isInteger(number) || number < min || number > max) throw new Error('Проверь таймауты и число повторов в .env');
@@ -43,12 +43,13 @@ function networkFailure(error, signal) {
 export async function chat({ key, model, instructions, input, name, schema, fetcher, router }) {
   const longGame = router.proxyApi && ['igrolab_code','igrolab_review'].includes(name);
   const flash=router.proxyApi && model===deepSeekModel;
-  if(flash)instructions+='\nВерни только JSON по схеме: '+JSON.stringify(schema);
+  const jsonMode=flash||router.proxyApi&&model===haikuModel;
+  if(jsonMode)instructions+='\nВерни только JSON по схеме: '+JSON.stringify(schema);
   const body = JSON.stringify({
     ...(flash ? {reasoning_effort:'none'} : {}),
     ...(longGame ? {} : flash ? {max_tokens:2000} : {max_completion_tokens:name==='igrolab_code'?6000:name==='igrolab_review'?1300:2000}),
     model, messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify(input) }],
-    response_format: flash ? {type:'json_object'} : { type: 'json_schema', json_schema: { name, strict: true, schema } },
+    response_format: jsonMode ? {type:'json_object'} : { type: 'json_schema', json_schema: { name, strict: true, schema } },
     ...(router.direct ? {store:false} : router.proxyApi ? {} : {provider: { require_parameters:true }}),
   });
   const endpoint = router.proxyApi ? 'https://api.proxyapi.ru/v1/chat/completions'
@@ -84,7 +85,8 @@ export async function chat({ key, model, instructions, input, name, schema, fetc
         throw new GenerationError('Провайдер исчерпал лимит длины ответа. Попробуй оставить одну главную задачу. Автоматического повтора не будет.');
       }
       if (choice?.finish_reason !== 'stop' || choice.message?.refusal) return null;
-      try { return JSON.parse(choice.message.content); } catch { return null; }
+      const content=choice.message?.content;
+      try { return JSON.parse(jsonMode&&typeof content==='string'?content.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i,'$1'):content); } catch { return null; }
     }
     if(router.proxyApi && response?.status===403){
       const detail=await response.json().catch(()=>null);

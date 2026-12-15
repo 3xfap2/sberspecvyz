@@ -212,7 +212,7 @@ export function createProgram(code, allowedText = () => true) {
   if(!objects.size||!game.hint)fail('Установи объекты и hint в setup');
   setup=false;
   const tick=functions.get('tick');
-  game.step=(dx,dz,action,dt)=>{
+  game.step=(dx,dz,action,dt,jump=false)=>{
     if(game.ended)return;
     const length=Math.max(1,Math.hypot(dx,dz));
     if(dx||dz){forwardX=dx/length;forwardZ=dz/length;}
@@ -239,6 +239,7 @@ export function createProgram(code, allowedText = () => true) {
       }
     }
     Object.assign(state,{dt,action:Number(action),dx,dz,t:state.t+dt,x,z});
+    if(jump&&state.y===0&&velocity===0)velocity=10;
     velocity-=22*dt;
     state.y=Math.max(0,state.y+velocity*dt);
     if(state.y===0)velocity=0;

@@ -464,6 +464,12 @@
     }
 
     .gen-bar.is-running { display: flex; }
+    #labWait { margin:12px 0; padding:16px; border-radius:20px; background:#ece9ff; color:#211757; text-align:center }
+    #labWait button { border:0; background:transparent; cursor:pointer; padding:6px; min-height:52px; font-size:26px }
+    #labWait button:focus-visible { outline:3px solid #5531d5 }
+    #labWait img { vertical-align:middle; width:64px; height:56px; object-fit:contain }
+    @media(prefers-reduced-motion:no-preference){#labWait img{animation:labFloat 2s ease-in-out infinite alternate}}
+    @keyframes labFloat {to{transform:translateY(-7px) rotate(6deg)}}
 
     .gen-track {
       flex: 1;
@@ -1575,6 +1581,10 @@
                     <span>Собираем твою игру...</span>
                     <div class="gen-track"></div>
                   </div>
+                  <aside id="labWait" hidden>
+                    <img src="assets/space-cat.webp" alt=""><b>Пока ИИ строит мир, поймай звезду!</b>
+                    <div id="starSlots"></div><span id="starScore" aria-live="polite">Звёзд собрано 0</span>
+                  </aside>
                   <div id="cabCreateFeedback" class="studio-feedback" role="status"></div>
                 </form>
 
@@ -2879,6 +2889,25 @@
       studioControls?.lockButtons(true);
       feedback.className = 'studio-feedback';
       feedback.textContent = '';
+      const panel=document.getElementById('labWait');
+      if(!alternative&&document.getElementById('useCloud').checked){
+        panel.hidden=false;
+        const slots=document.getElementById('starSlots');
+        let score=0,star=2;
+        const paint=()=>{
+          document.getElementById('starScore').textContent='Звёзд собрано '+score;
+          slots.replaceChildren(...Array.from({length:5},(_,i)=>{
+            const target=document.createElement('button');
+            target.type='button';
+            target.textContent=i===star?'⭐':'·';
+            target.setAttribute('aria-label',i===star?'Поймать звезду':'Пустая орбита');
+            target.disabled=i!==star;
+            target.onclick=()=>{score++;star=(star+1+Math.floor(Math.random()*4))%5;paint();};
+            return target;
+          }));
+        };
+        paint();
+      }
       progress.classList.add('is-running');
       const waiting = setTimeout(() => {
         feedback.textContent = 'Игра ещё создаётся. Оставь вкладку открытой. Нажимать ещё раз не нужно.';
@@ -2912,6 +2941,7 @@
         return false;
       } finally {
         clearTimeout(waiting);
+        panel.hidden=true;
         progress.classList.remove('is-running');
         studioControls?.lockButtons(false);
       }

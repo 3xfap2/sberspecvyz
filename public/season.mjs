@@ -20,7 +20,7 @@ for(const [,tasks,route] of districts){
 }
 // Only catalogue keys and validated narrative text may reach the scene builder.
 export function parseStages(raw,allowedText){
-  if(!Array.isArray(raw)||raw.length<1||raw.length>4)throw Error('После своей программы добавь от 1 до 4 этапов');
+  if(!Array.isArray(raw)||raw.length<1||raw.length>16)throw Error('После своей программы добавь от 1 до 16 этапов');
   const seen=new Set();
   return raw.map(({tasks,story,time,weather},i)=>{
     if(!Array.isArray(tasks)||!tasks.length||tasks.length>3||new Set(tasks).size!==tasks.length||
@@ -103,7 +103,7 @@ export function createRun(spec,allowedText){
       if(inner.match||routes.length===1)return inner.hint;
       return 'Этап '+(run.index+1)+'/'+routes.length+' · '+inner.hint;
     },
-    step(dx,dz,action,dt){
+    step(dx,dz,action,dt,jump=false){
       if(run.waiting){
         if(!action)return;
         if(run.fork&&paths?.length){
@@ -119,7 +119,7 @@ export function createRun(spec,allowedText){
         total+=inner.score;run.index++;begin();
         return;
       }
-      inner.step(dx,dz,action,dt);
+      inner.step(dx,dz,action,dt,jump);
       if(inner.ended==='win'&&run.index+1<routes.length)run.waiting=true;
     }
   };

@@ -297,6 +297,20 @@ export function districts(ctx,city,shadow){
     g.beginPath();g.ellipse((sample(seed,i,1)-.5)*side,(sample(seed,i,2)-.5)*side,
       .1+sample(seed,i,3)**4*6,.15+sample(seed,i,4)**3*3,0,0,Math.PI*2);g.fill();
   }
+  // Paint details once into the terrain texture, without extra draw calls.
+  for(let i=0;i<(compact?120:320);i++){
+    const x=(sample(seed,i,71)-.5)*side,z=(sample(seed,i,72)-.5)*side;
+    g.save();g.translate(x,z);g.rotate(sample(seed,i,73)*6.28);
+    if(style==='space'||style==='volcano'){
+      g.strokeStyle='#37255442';g.lineWidth=.09;g.beginPath();g.ellipse(0,0,.46,.32,0,0,Math.PI*2);g.stroke();
+    }else if(style==='ocean'||style==='snow'||style==='desert'){
+      g.strokeStyle='#fff9dc88';g.lineWidth=.08;g.beginPath();g.arc(0,0,.6,.4,2.4);g.stroke();
+    }else{
+      g.fillStyle=i%3?'#285d4940':'#fff3b7';
+      for(let j=0;j<4;j++){g.rotate(Math.PI/2);g.beginPath();g.ellipse(.13,0,.13,.07,0,0,Math.PI*2);g.fill();}
+    }
+    g.restore();
+  }
   g.lineJoin='round';g.lineCap='round';
   const built=program.match?(x,z)=>Math.abs(x)<17&&Math.abs(z)<18:neighbourhoods(ctx,g,palette,city);
   const net=[...program.objects.values()].find(o=>o.model==='goal' && /^m\d_net$/.test(o.id));
@@ -344,6 +358,10 @@ export function districts(ctx,city,shadow){
     const id=tree[i%tree.length];
     const prop=model(id,x,0,z,1.3+sample(seed,i,13)*2,i*.73);
     if(prop)lod.push(prop.root);
+    if(prop&&i%4===0){
+      const shrub=model(tree[(i+1)%tree.length],x+.9,0,z+.55,.55+u,i);
+      if(shrub)lod.push(shrub.root);
+    }
   }
   for(let i=0;i<40;i++){
     if(compact&&i%2)continue;

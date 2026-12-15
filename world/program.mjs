@@ -12,7 +12,7 @@ import {allowed,hash} from './contract.mjs'
 // replay hidden variables under new rules. Explicit restart remains available.
 export const runtimeId=hash(readFileSync(new URL('../public/game-program.mjs',import.meta.url),'utf8').replaceAll('\r\n','\n'))
 // 0.5 saves never call the four new commands. Rebuild them from inputs and compare state.
-export const compatibleRuntime=id=>id===runtimeId||id==='42d920ee5880cb09ccf82cc1b4015625688552c17581a77cb71f5044ff943cde'
+export const compatibleRuntime=id=>id===runtimeId||id==='e2d36cda5052df3ee27d6d73e553e98f57d6e0147d999212711508f06ab30c0a'||id==='42d920ee5880cb09ccf82cc1b4015625688552c17581a77cb71f5044ff943cde'
 const visibleState=g=>[g.state,[...g.objects.values()],g.score,g.hint,g.focus?.id??null]
 const savedState=p=>[p.player,p.objects,p.score,p.hint,p.focus]
 
@@ -37,13 +37,13 @@ function validated(frames){
   check(Array.isArray(frames)&&frames.length>0&&frames.length<=1200,'INVALID_PROGRESS')
   let count=0
   return frames.map(f=>{
-    allowed(f,['dx','dz','dt','action','repeat'])
-    const {dx,dz,dt,action,repeat=1}=f
+    allowed(f,['dx','dz','dt','action','repeat','jump'])
+    const {dx,dz,dt,action,jump=false,repeat=1}=f
     check([dx,dz,dt].every(Number.isFinite)&&Math.hypot(dx,dz)<=Math.SQRT2+1e-8&&
-      dt>0&&dt<=.05&&typeof action==='boolean'&&Number.isSafeInteger(repeat)&&repeat>0,'INVALID_PROGRESS')
+      dt>0&&dt<=.05&&typeof action==='boolean'&&typeof jump==='boolean'&&(!jump||repeat===1)&&Number.isSafeInteger(repeat)&&repeat>0,'INVALID_PROGRESS')
     count+=repeat
     check(count<=1200,'TOO_LARGE')
-    return [dx,dz,action,dt,repeat]
+    return [dx,dz,action,dt,repeat,jump]
   })
 }
 
@@ -75,9 +75,9 @@ export async function play(s,frames=null,pool,scope,codec){
     if(!game){
       game=createRun(spec,suitableText)
       let replayed=0
-      for(const [x,z,action,dt,n] of journal){
+      for(const [x,z,action,dt,n,jump] of journal){
         for(let i=0;i<n;i++){
-          game.step(x,z,action,dt)
+          game.step(x,z,action,dt,jump)
           if(backfill)track(s,game,replayed+1)
           if(++replayed%256===0)await yieldThread()
         }
@@ -85,17 +85,17 @@ export async function play(s,frames=null,pool,scope,codec){
       check(replayed===steps&&!game.ended,'INVALID_PROGRESS')
       if(prior)check(hash(visibleState(game))===hash(savedState(prior)),'MIGRATION_REQUIRED')
     }
-    for(const [x,z,action,dt,n] of fresh){
+    for(const [x,z,action,dt,n,jump] of fresh){
       let used=0
       while(used<n&&!game.ended){
-        game.step(x,z,action,dt)
+        game.step(x,z,action,dt,jump)
         track(s,game,steps+1)
         used++
         if(++steps%256===0)await yieldThread()
       }
       const last=journal.at(-1)
-      if(last&&last[0]===x&&last[1]===z&&last[2]===action&&last[3]===dt)last[4]+=used
-      else journal.push([x,z,action,dt,used])
+      if(!jump&&last&&!last[5]&&last[0]===x&&last[1]===z&&last[2]===action&&last[3]===dt)last[4]+=used
+      else journal.push(jump?[x,z,action,dt,used,true]:[x,z,action,dt,used])
       if(game.ended)break
     }
     const {score,hint,ended,focus,state,objects}=game

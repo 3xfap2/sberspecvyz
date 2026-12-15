@@ -1703,6 +1703,21 @@ test('Отказ ProxyAPI в доступе отличаем от таймаут
   assert.equal(calls,1);
 });
 
+test('Haiku через ProxyAPI проверяет код и рецензию без таймера и ограничения длины',async t=>{
+  const config=providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock',LLM_MODEL:'anthropic/claude-haiku-5-5'});
+  const {req,book}=await paidFixture(t,async(url,options)=>{
+    const data=JSON.parse(options.body);
+    assert.equal(data.model,config.model);
+    assert.equal(data.response_format.type,'json_object');
+    assert.equal(options.signal,undefined);
+    assert.ok(!('max_tokens' in data || 'max_completion_tokens' in data || 'reasoning_effort' in data));
+    return reply88(.2);
+  },config);
+  assert.equal((await req('game-specs',idea88)).status,200);
+  assert.equal(book.status().spent,400000);
+  assert.equal(book.journal().length,2);
+});
+
 test('DeepSeek через ProxyAPI проверяет игру одним ключом и сохраняет тариф обоих этапов',async t=>{
   const config=providers({LLM_BASE_URL:'https://api.proxyapi.ru/v1',PROXYAPI_API_KEY:'mock',LLM_MODEL:'deepseek/deepseek-v4.1-flash'});
   const calls=[];

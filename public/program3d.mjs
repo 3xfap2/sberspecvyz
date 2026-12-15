@@ -320,11 +320,19 @@ export function programScene(ctx) {
   alternate.hidden=true;
   button.after(alternate);
   signal.addEventListener('abort',()=>alternate.remove(),{once:true});
+  let jump=false;
+  const leap=button.cloneNode(false);
+  leap.textContent=compact?'Прыжок':'Прыжок · Q';
+  leap.style.bottom='82px';
+  leap.onclick=()=>{jump=true;};
+  button.after(leap);
+  signal.addEventListener('abort',()=>leap.remove(),{once:true});
   let detour=false;
   alternate.onclick=()=>{detour=true;press=true;};
   let press=false, yaw=0, drag=null, started=false, lastHint='', lastScore=0;
   button.addEventListener('click',()=>{press=true;},{signal});
   window.addEventListener('keydown',e=>{
+    if(e.code==='KeyQ'&&!e.repeat&&!leap.hidden&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))jump=true;
     if((e.code==='Space'||e.code==='KeyE')&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){
       e.preventDefault();press=true;
     }
@@ -341,15 +349,18 @@ export function programScene(ctx) {
     const c=Math.cos(yaw),s=Math.sin(yaw);
     const dx=program.fork?(detour?-1:0):h*c+v*s,dz=program.fork?0:v*c-h*s;
     if(!document.getElementById('programEdit').hidden){press=false;return;}
+    leap.hidden=!!(program.match||program.waiting||program.ended||objects.get('vehicle')?.visible);
+    if(leap.hidden)jump=false;
     const previous=program.focus,acted=press&&(!world||remainder+dt>=1/30);
     if(!program.ended&&(!program.waiting||press)&&(!program.match||state.t||press||dx||dz)) {
       try {
-        if(!world)program.step(dx,dz,press,dt);
+        if(!world){program.step(dx,dz,press,dt,jump);jump=false;}
         else {
           remainder+=dt;
           while(remainder>=1/30&&!program.ended){
-            program.step(dx,dz,press,1/30);
-            world.frame(dx,dz,press,1/30,program.ended||program.waiting||index!==program.index);
+            program.step(dx,dz,press,1/30,jump);
+            world.frame(dx,dz,press,1/30,program.ended||program.waiting||index!==program.index,jump);
+            jump=false;
             remainder-=1/30;
             press=false;
             if(program.waiting||index!==program.index)break;

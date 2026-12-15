@@ -427,9 +427,26 @@ test('Проверка дожидается приземления на бату
   assert.equal(game.program.code,level.code);
   assert.equal(game.program.test[0].wait,1.4);
   assert.equal(source.messages.length,2);
-  const reasons=[];
-  assert.equal(await writeGame({...mock([level]),prompt:'Только батут',longPlay:true,onReject:m=>reasons.push(m)}),null);
-  assert.match(reasons[0],/длительность/);
+  const short=await writeGame({...mock([level,{critical:'none',fixes:[],reason:''}]),prompt:'Только батут',longPlay:true});
+  assert.ok(short);
+  assert.equal(short.stages,undefined);
+});
+
+test('Прыжок по кнопке подчиняется гравитации и не повторяется в воздухе',()=>{
+  const game=createProgram(example.code);
+  game.step(0,0,false,.05,true);
+  assert.ok(game.state.y>0);
+  for(let i=0;i<19;i++)game.step(0,0,false,.05,i===8);
+  assert.equal(game.state.y,0);
+});
+
+test('Сопровождение восстанавливает движение до ворот, сохраняя проверку столкновения',async()=>{
+  const level={...example,code:'let phase=0;function setup(){spawn("friend","cloud",0,6,1);spawn("exit","goal",12,0,1);focus("friend");hint("Помоги облаку");}function tick(){if(phase==0&&near("friend",2)&&action){phase=1;focus("exit");}else if(phase==1){if(touch("friend","exit",2)){win("Ура!");}}}',
+    test:[{to:'friend',press:true,wait:0},{to:'exit',press:false,wait:1}]};
+  const game=await writeGame(mock([level,{critical:'none',fixes:[],reason:''}]));
+  assert.ok(game?.program.code.includes('follow("friend"'));
+  assert.ok(game.program.code.includes('touch("friend","exit",2)'));
+  assert.equal(verifyProgram(game.program).steps,2);
 });
 
 test('Потерянный маршрут восстанавливается по целям, победа остаётся обязательной',async()=>{
