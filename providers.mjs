@@ -42,7 +42,7 @@ function networkFailure(error, signal) {
 
 export async function chat({ key, model, instructions, input, name, schema, fetcher, router }) {
   const body = JSON.stringify({
-    max_completion_tokens:name==='igrolab_code'?6000:name==='igrolab_review'?1300:2000,
+    max_completion_tokens:name==='igrolab_code'?(router.proxyApi&&Buffer.byteLength(JSON.stringify(input))>6000?4800:6000):name==='igrolab_review'?1300:2000,
     model, messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify(input) }],
     response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
     ...(router.direct ? {store:false} : router.proxyApi ? {} : {provider: { require_parameters:true }}),

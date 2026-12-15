@@ -141,7 +141,14 @@ function checkLength(game,run,prompt,current){
 export async function writeGame({key,model,router,prompt,current,difficulty,memory,drawings=[],longPlay=false,fetcher=fetch}){
   const world=demoWorld(prompt,current?.world);
   if(!current)world.seed=randomInt(0x100000000);
-  const input={prompt,difficulty,world,stageTasks,...(memory?{memory}:{}),heroes:heroNames,previous:current||null,models:[...primitives,...Object.keys(scenery)]};
+  // Limit the model list in the prompt, not the renderer's asset library.
+  const theme=/марс|космо|ракет|планет/iu.test(prompt)?/^space_/:
+    /кафе|пицц|ресторан/iu.test(prompt)?/^restaurant_/:
+    /город|гонк|машин/iu.test(prompt)?/^city_/:
+    /пещер|подзем/iu.test(prompt)?/^dungeon_/:/^(building|rock|flag)_/;
+  const pool=Object.keys(scenery).filter(k=>theme.test(k));
+  const models=[...primitives,...Array.from({length:18},(_,i)=>pool[Math.floor(i*pool.length/18)])];
+  const input={prompt,difficulty,world,stageTasks,...(memory?{memory}:{}),heroes:heroNames,previous:current||null,models};
   if(drawings.length)input.drawings=drawings;
   const ask=(name,instructions,schema,input)=>chat({key,model,router:router.proxyApi?router:{...router,retries:0},fetcher,name,instructions,schema,input});
   const data=await ask('igrolab_code',instructions+campaignInstructions+direction+(memory?' Учитывай memory как факты прошлого приключения. Если это новая глава, продолжи сюжет с Мирой и учти выбор help (фонарь) или explore (атлас). Просьба игрока важнее.':''),schema,input);

@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL('./', import.meta.url));
 export const exhausted = 'Все 3 попытки с ИИ использованы. До ручного сброса можно играть в сохранённые игры.';
 
 export function gameBudget(action, directory = process.env.IGROLAB_DATA_DIR || root) {
+  if(action==='reset')ledger(directory).resetAttempts();
   const db = new DatabaseSync(resolve(directory, 'game-budget.sqlite'));
   try {
     db.exec(`PRAGMA busy_timeout = 3000;
@@ -31,5 +32,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const {spent,held,available}=book.status();
   console.log('Расходы в ₽', {подтверждено:spent/1e6,зарезервировано:held/1e6,доступно:available/1e6});
   const action = process.argv[2] === '--reset' ? 'reset' : 'status';
-  console.log('Осталось попыток с ИИ:', gameBudget(action), 'из 3');
+  if(action==='reset')book.resetAttempts();
+  if(process.argv[2]==='--user'&&process.argv[3])console.log('Осталось попыток с ИИ:',book.remaining(process.argv[3]),'из 3');
 }

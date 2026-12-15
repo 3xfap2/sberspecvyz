@@ -310,7 +310,7 @@ test('Платная генерация доступна только с сес�
   assert.equal(modelCalls, 11);
 });
 
-test('Общий лимит ИИ сохраняется между аккаунтами и не пропускает параллельную четвёртую попытку', async t => {
+test('Лимит ИИ независим для каждого аккаунта и не пропускает параллельную четвёртую попытку', async t => {
   let calls = 0;
   const request = await localServer(t, {
     key: 'stub-key',
@@ -319,9 +319,9 @@ test('Общий лимит ИИ сохраняется между аккаун�
   const a = await request.cookieFor('Один');
   const b = await request.cookieFor('Два');
   const body = { prompt: 'Робот собирает звёзды' };
-  const responses = await Promise.all([a,b,a,b,a,b].map(cookie => request.raw('game-specs', body, {cookie})));
-  assert.deepEqual(responses.map(r => r.status).sort(), [200,200,200,429,429,429]);
-  assert.equal(calls, 3);
+  const responses = await Promise.all([a,b,a,b,a,b,a,b].map(cookie => request.raw('game-specs', body, {cookie})));
+  assert.deepEqual(responses.map(r => r.status).sort(), [200,200,200,200,200,200,429,429]);
+  assert.equal(calls, 6);
   assert.match((await responses.find(r => r.status === 429).json()).error.message, /3 попытки/);
 });
 
@@ -1667,7 +1667,7 @@ test('Финансовый журнал сохраняет отказ и оши�
   }
   assert.equal(calls,2);
   assert.equal(book.status().spent,2246912);
-  assert.equal(gameBudget('status',dir),1);
+  assert.equal(ledger(dir).remaining('ТестовыйИгрок'),1);
   const rows=book.journal();
   assert.equal(rows[0].provider_id,'answer-88');
   assert.equal(rows[1].input,123);
@@ -1685,7 +1685,7 @@ test('Резерв рублей общий. После двух операций
   assert.equal(count,4);
   assert.equal((await req('game-specs',{...idea88,requestId:'third'})).status,429);
   assert.equal(count,4);
-  assert.equal(gameBudget('status',dir),1);
+  assert.equal(ledger(dir).remaining('ТестовыйИгрок'),2);
 });
 test('Резерв рублей защищает параллельные отправки, неопределённое списание переживает перезапуск',async t=>{
   let calls=0;
@@ -1699,7 +1699,7 @@ test('Резерв рублей защищает параллельные отп
   const batch=await Promise.all(['two','three'].map(requestId=>req('game-specs',{...idea88,requestId})));
   assert.deepEqual(batch.map(x=>x.status).sort(),[429,502]);
   assert.equal(calls,2);
-  assert.equal(gameBudget('status',dir),1);
+  assert.equal(ledger(dir).remaining('ТестовыйИгрок'),1);
   assert.ok(ledger(dir).status().held>100000000);
   book.reconcile(1,'12.000001');
   assert.equal(ledger(dir).status().spent,12000001);
@@ -1709,7 +1709,7 @@ test('Резерв рублей защищает параллельные отп
   book.reset();
   assert.equal(book.status().available,150000000);
   assert.equal(book.journal().length,2);
-  assert.equal(gameBudget('status',dir),1);
+  assert.equal(ledger(dir).remaining('ТестовыйИгрок'),1);
 });
 test('Дневная квота и три попытки сохраняются атомарно, предыдущий учёт Go переносится один раз',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'igrolab-day-'));
@@ -1719,13 +1719,16 @@ test('Дневная квота и три попытки сохраняются 
   const book=ledger(dir,file);
   const make=(user,n)=>book.start(user,String(n),'test',{n});
   assert.throws(()=>book.hold(make('A',1),'test','mock',1));
-  assert.equal(gameBudget('status',dir),3);
+  assert.equal(ledger(dir).remaining('A'),3);
   for(let n=0;n<3;n++)book.hold(make('C',n),'test','mock',1);
-  assert.throws(()=>book.hold(make('B',1),'test','mock',1));
+  assert.throws(()=>book.hold(make('C',4),'test','mock',1),/3 попытки/);
+  book.hold(make('B',1),'test','mock',1);
+  assert.equal(ledger(dir).remaining('B'),2);
+  assert.equal(ledger(dir).remaining('C'),0);
   gameBudget('reset',dir);
-  book.hold(make('B',2),'test','mock',1);
+  book.hold(make('C',5),'test','mock',1);
   assert.throws(()=>book.hold(make('B',3),'test','mock',1));
-  assert.equal(gameBudget('status',dir),2);
+  assert.equal(ledger(dir).remaining('C'),2);
 });
 
 test('Финансовый запрет для неизвестной цены и отсутствующего ID срабатывает до API',async t=>{
@@ -1734,7 +1737,7 @@ test('Финансовый запрет для неизвестной цены �
   assert.equal((await req('game-specs',idea88)).status,503);
   assert.equal((await req('game-specs',{prompt:'Маяк на острове'})).status,400);
   assert.equal(count,0);
-  assert.equal(gameBudget('status',dir),3);
+  assert.equal(ledger(dir).remaining('ТестовыйИгрок'),3);
 });
 test('Резерв рублей охватывает рецензию. Отказ по деньгам не повторяет генерацию',async t=>{
   const {req,book,dir}=await paidFixture(t,async()=>reply88(51));
@@ -1745,7 +1748,7 @@ test('Резерв рублей охватывает рецензию. Отка�
   assert.equal(book.journal().length,2);
   assert.equal(book.journal()[1].stage,'igrolab_code');
   assert.equal(book.status().available,9000000);
-  assert.equal(gameBudget('status',dir),1);
+  assert.equal(ledger(dir).remaining('ТестовыйИгрок'),2);
 });
 
 test('Render Free отключает платные запросы при заданном ключе и требует вход для ленты',async t=>{
@@ -1774,4 +1777,21 @@ test('Облачная генерация доступна после входа
   assert.equal(calls,0);
   assert.equal((await (await request('game-specs',{...body,useCloud:true})).json()).data.source,'ai');
   assert.equal(calls,1);
+});
+
+test('Переход с общей квоты переносит известного автора один раз без сброса расходов',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'igrolab-migrate-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const book=ledger(dir);
+  const op=book.start('Автор','first','test',{});
+  book.settle(book.hold(op,'code','test',5000000),'received',{usage:{cost_rub:4}});
+  const {DatabaseSync}=await import('node:sqlite');
+  const db=new DatabaseSync(join(dir,'game-budget.sqlite'));
+  db.exec('DROP TABLE ai_quota; UPDATE budget SET used=3');
+  db.close();
+  assert.equal(ledger(dir).remaining('Автор'),2);
+  assert.equal(ledger(dir).remaining('Друг'),3);
+  book.resetAttempts();
+  assert.equal(ledger(dir).remaining('Автор'),3);
+  assert.equal(book.status().available,146000000);
 });

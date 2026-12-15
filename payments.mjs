@@ -9,7 +9,7 @@ const pricedModel='openai/gpt-6.3-astra';
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const day=()=>new Date().toISOString().slice(0,10);
 export const limit=150_000_000; // integer millionths of a ruble
-const unavailable='Платный запрос остановлен. Проверь лимит и журнал расходов.';
+const unavailable='Не удалось сохранить резерв расходов. Запрос к ИИ не отправлен.';
 function denied(message=unavailable){return Object.assign(new Error(message),{billing:true});}
 
 export function ledger(directory,accountPath){
@@ -37,6 +37,12 @@ export function ledger(directory,accountPath){
         }
         add.run('legacy','',0);
       }
+      if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='ai_quota'").get()){
+        // Old installations only recorded individual usage in the daily journal.
+        db.exec(`CREATE TABLE ai_quota(owner TEXT PRIMARY KEY,used INTEGER NOT NULL CHECK(used BETWEEN 1 AND 3));
+          INSERT INTO ai_quota SELECT owner,min(3,sum(n),(SELECT used FROM budget WHERE id=1))
+          FROM daily WHERE length(owner)=64 AND n>0 AND (SELECT used FROM budget WHERE id=1)>0 GROUP BY owner;`);
+      }
       const result=fn(db);
       db.exec('COMMIT');
       return result;
@@ -52,12 +58,14 @@ export function ledger(directory,accountPath){
     const date=day();
     const counts=db.prepare('SELECT coalesce(sum(n),0) total, coalesce(sum(CASE WHEN owner=? THEN n ELSE 0 END),0) personal FROM daily WHERE day=?').get(owner,date);
     if(counts.total>=100||counts.personal>=10)throw denied('На сегодня попытки закончились.');
-    if(!(reserveAi?reserveAi():db.prepare('UPDATE budget SET used=used+1 WHERE id=1 AND used<3').run().changes))
+    if(!(reserveAi?reserveAi():db.prepare('INSERT INTO ai_quota VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET used=used+1 WHERE used<3').run(owner).changes))
       throw denied('Все 3 попытки с ИИ использованы. До ручного сброса можно играть в сохранённых играх.');
     db.prepare('INSERT INTO daily VALUES(?,?,1) ON CONFLICT(day,owner) DO UPDATE SET n=n+1').run(date,owner);
   }
   return {
     status:()=>transaction(status),
+    remaining:login=>transaction(db=>3-(db.prepare('SELECT used FROM ai_quota WHERE owner=?').get(hash(login))?.used??0)),
+    resetAttempts:()=>transaction(db=>db.exec('DELETE FROM ai_quota')),
     journal:()=>transaction(db=>db.prepare('SELECT * FROM charges ORDER BY seq').all()),
     reconcile(seq,rubles){
       if(!Number.isSafeInteger(seq)||!/^(0|[1-9]\d{0,6})(\.\d{1,6})?$/.test(rubles))throw Error('Укажи номер и точную сумму из отчёта.');
@@ -94,8 +102,10 @@ export function ledger(directory,accountPath){
     fixture(op,reserveAi){transaction(db=>take(db,op.owner,reserveAi));op.taken=true;},
     hold(op,stage,model,reserved){
       const seq=transaction(db=>{
-        if(status(db).available<reserved)throw denied();
         if(!op.taken)take(db,op.owner);
+        if(status(db).available<reserved)throw denied(op.taken
+          ?'На проверку игры не хватило общего бюджета. Создание уже могло быть оплачено.'
+          :'Общего бюджета не хватает на этот запрос. Попытка сохранена. Можно играть без ИИ.');
         return db.prepare(`INSERT INTO charges(operation,stage,model,tariff,started,state,reserved,epoch)
           VALUES(?,?,?,'proxy-astra-2026-12-13',?,'pending',?,(SELECT epoch FROM money WHERE id=1))`)
           .run(op.id,stage,model,Date.now(),reserved).lastInsertRowid;

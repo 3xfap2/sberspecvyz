@@ -394,3 +394,17 @@ test('Предмет после толчка отскакивает от тве�
   game.step(0,0,false,.05);
   assert.ok(ball.z<at&&ball.z>at-.8);
 });
+
+test('Запрос про батут на Марсе укладывается в остаток 102 ₽ до отправки',async()=>{
+  let checked=false;
+  await writeGame({key:'test',model:'openai/gpt-6.3-astra',router:{proxyApi:true,timeout:5000},difficulty:'normal',
+    prompt:'Хочу прыгать на батуте на Марсе и ловить шоколадки',fetcher:async(_,options)=>{
+      const body=JSON.parse(options.body);
+      const input=JSON.parse(body.messages[1].content);
+      assert.ok(input.models.some(k=>k.startsWith('space_')));
+      assert.ok((Buffer.byteLength(options.body)+2048)*2100+body.max_completion_tokens*8400<102000000);
+      checked=true;
+      return Response.json({choices:[{finish_reason:'stop',message:{content:'{}'}}]});
+    }});
+  assert.ok(checked);
+});
