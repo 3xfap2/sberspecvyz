@@ -54,7 +54,7 @@ function tick(){
 export async function offlineGame({prompt,...data},missingSeparator=false){
   const sample=missingSeparator?{...data,code:data.code.replace('stage=1;hide','stage=1 hide')}:data
   if(missingSeparator)assert.notEqual(sample.code,data.code)
-  const responses=[sample,{ok:true,reason:'Локальный контроль формата'}]
+  const responses=[sample,{critical:'none',fixes:[],reason:'Локальный контроль формата'}]
   let calls=0
   const game=await writeGame({
     prompt,current:null,difficulty:'normal',key:'offline',model:'fixture',router:{timeout:2000,retries:0},

@@ -76,7 +76,7 @@ const director={
 const request='Хочу диалог, развилку и босса';
 test('ИИ: выбор меняет задание и финал. Обе ветки проходят через Blockly и три фазы босса',async()=>{
   const scene={...example,director,code:example.code.replace('setup(){','setup(){spawn("arch","tree",-5,4,3);').replace('"beacon","crystal"','"beacon","buddy"')};
-  const source=mock([scene,{ok:true,reason:'Проверено'}]);
+  const source=mock([scene,{critical:'none',fixes:[],reason:'Проверено'}]);
   const drawings=['hero','enemy','item','decor'];
   const game=await writeGame({...source,prompt:request,drawings});
   assert.ok(game);
@@ -108,7 +108,7 @@ test('ИИ: непроходимый диалог, чужой id, небезоп
     {...director,question:'https://test.com'}, {...director,boss:{...director.boss,first:'run()'}},
     {...director,cast:[{...director.cast[0],id:'unknown'}]},{...director,cast:[director.cast[0]]}]){
     const scene={...example,director:value,code:example.code.replace('focus("ship");}', 'focus("beacon");}')};
-    const source=mock([scene,{ok:true,reason:''}]);
+    const source=mock([scene,{critical:'none',fixes:[],reason:''}]);
     assert.equal(await writeGame({...source,prompt:request}),null);
     assert.equal(source.messages.length,1);
   }
@@ -139,7 +139,7 @@ function mock(responses){
     }};
 }
 test('Локальное исправление разделителей и анимации сохраняет строки, маршрут и результат игры',async()=>{
-  const ok={ok:true,reason:'да'};
+  const ok={critical:'none',fixes:[],reason:'да'};
   const broken=example.code.replace('fuel=2;lift("beacon",2);score(10);','fuel=2 lift("beacon",12+t) resize("beacon",4) hint("a=1 focus(x)") score(10);');
   assert.notEqual(broken,example.code);
   const config=mock([{...example,code:broken},ok]);
@@ -162,7 +162,7 @@ test('Локальное исправление разделителей и ан
 test('Часовщица. Локально восстанавливаются команды и два выхода за предел высоты',async()=>{
   const code=dawn.program.code.replace('1+u*8.6','1+u*12').replace('3+u*7.7','3+u*13').replaceAll(';focus(', ' focus(');
   assert.throws(()=>verifyProgram({...dawn.program,code}),SyntaxError);
-  const cfg=mock([{...example,code,test:dawn.program.test},{ok:true,reason:''}]);
+  const cfg=mock([{...example,code,test:dawn.program.test},{critical:'none',fixes:[],reason:''}]);
   const game=await writeGame({...cfg,longPlay:true});
   assert.equal(cfg.messages.length,2);
   assert.equal(verifyProgram(game.program).steps,17);
@@ -172,11 +172,11 @@ test('Часовщица. Локально восстанавливаются к
 
 test('Отказ рецензента и ошибки не вызывают второй заказ игры',async()=>{
   for(const first of [null,{...example,code:'bad()'},{...example,code:example.code.replace('function setup(){','function setup(){arena(61);')},{...example,code:example.code.replace('score(10)','fetch("test")')}]){
-    const cfg=mock([first,example,{ok:true,reason:''}]);
+    const cfg=mock([first,example,{critical:'none',fixes:[],reason:''}]);
     assert.equal(await writeGame(cfg),null);
     assert.equal(cfg.messages.length,1);
   }
-  const rejected=mock([example,{ok:false,reason:'Добавь маяк'},example,{ok:true,reason:''}]);
+  const rejected=mock([example,{critical:'unsafe',fixes:[],reason:'Небезопасно'},example,{critical:'none',fixes:[],reason:''}]);
   assert.equal(await writeGame(rejected),null);
   assert.equal(rejected.messages.length,2);
   let calls=0;
@@ -237,7 +237,7 @@ test('Главный герой, второстепенные персонажи
   assert.notEqual(makeDemoGame('Спаси волка в лесу').hero,'wolf');
 });
 test('Игрок явно выбрал дракона, даже если модель предложила другого героя',async()=>{
-  const config=mock([example,{ok:true,reason:'да'}]);
+  const config=mock([example,{critical:'none',fixes:[],reason:'да'}]);
   const game=await writeGame({...config,prompt:'Играю за дракона в космосе'});
   assert.equal(config.messages[0].heroes.dragon,'Дракон');
   assert.equal(game.hero,'dragon');
@@ -250,13 +250,13 @@ test('Короткая проходимая сцена получает прод
     {tasks:['trade','bridge','lighthouse'],story:'Проведи корабль к маяку.',time:'night',weather:'fog'},
     {tasks:['solar','town','lantern'],story:'Верни свет на набережную.',time:'day',weather:'clear'}
   ]};
-  const short=mock([example,{ok:true,reason:''}]);
+  const short=mock([example,{critical:'none',fixes:[],reason:''}]);
   const extended=await writeGame({...short,longPlay:true});
   assert.equal(extended.program.code,example.code);
   assert.ok(extended.stages.length>0);
   assert.equal(short.messages.length,2);
   assert.equal(short.messages[1].campaign.advanced,true);
-  const source=mock([longer,{ok:true,reason:''}]);
+  const source=mock([longer,{critical:'none',fixes:[],reason:''}]);
   const result=await writeGame({...source,longPlay:true});
   assert.deepEqual(source.messages[1].campaign.nextStage,longer.stages[0].tasks);
   assert.equal(result.program.code,longer.code);
@@ -272,7 +272,7 @@ test('Проверка API требует полноценного матча, �
   const missing=mock([example,fixed]);
   assert.equal(await writeGame({...missing,prompt:'Космический футбол с роботами',longPlay:true}),null);
   assert.equal(missing.messages.length,1);
-  const cfg=mock([fixed,{ok:true,reason:''}]);
+  const cfg=mock([fixed,{critical:'none',fixes:[],reason:''}]);
   const game=await writeGame({...cfg,prompt:'Космический футбол с роботами',longPlay:true});
   assert.equal(cfg.messages.length,2);
   assert.equal(cfg.messages[1].campaign.nextStage,'match');
@@ -312,13 +312,13 @@ test('Обычная роль, напарник и выбранное живот
     ['Паркур по крышам','explorer'],['Я динозавр, играю в футбол против роботов','trex']
   ]){
     assert.equal(makeDemoGame(prompt).hero,hero,prompt);
-    const source=mock([{...example,hero:'bunny'},{ok:true,reason:''}]);
+    const source=mock([{...example,hero:'bunny'},{critical:'none',fixes:[],reason:''}]);
     assert.equal((await writeGame({...source,prompt})).hero,hero,prompt);
     const local=buildMissions(prompt);
     if(local)assert.equal(local.hero,hero,prompt);
   }
   const game=buildMissions('Мальчик играет в футбол');
-  const source=mock([{...example,hero:'bunny'},{ok:true,reason:''}]);
+  const source=mock([{...example,hero:'bunny'},{critical:'none',fixes:[],reason:''}]);
   assert.equal((await writeGame({...source,current:game,prompt:'Сделай ночью'})).hero,'footballer');
 });
 
@@ -421,7 +421,7 @@ test('Проверка дожидается приземления на бату
       if(near("pad",1)&&y>3&&n==0){n=1;hide("bar");score(10);focus("gate");}
       if(n==1&&near("gate",1))win("Готово!");
     }`,test:[{to:'pad',press:true,wait:0},{to:'gate',press:false,wait:0}]};
-  const source=mock([level,{ok:true,reason:''}]);
+  const source=mock([level,{critical:'none',fixes:[],reason:''}]);
   const game=await writeGame(source);
   assert.equal(game.program.code,level.code);
   assert.equal(game.program.test[0].wait,1.4);
@@ -433,7 +433,7 @@ test('Проверка дожидается приземления на бату
 
 test('Потерянный маршрут восстанавливается по целям, победа остаётся обязательной',async()=>{
   const level={...example,code:example.code.replace('hint("Подойди','focus("ship");hint("Подойди'),test:[{to:'unknown',press:true,wait:0}]};
-  const source=mock([level,{ok:true,reason:''}]);
+  const source=mock([level,{critical:'none',fixes:[],reason:''}]);
   const game=await writeGame(source);
   assert.equal(game.program.code,level.code);
   assert.deepEqual(game.program.test.map(t=>t.to),['ship','beacon','ship']);
@@ -460,4 +460,46 @@ test('РобоМарс — прыжки, смена транспорта, воз
   run.step(0,0,true,.05);
   assert.equal(run.index,1);
   assert.equal(game.stages.at(-1).tasks.at(-1),'rescue');
+});
+
+test('Замечания меняют обстановку и модель, сохраняя механику, текст и явную просьбу',async()=>{
+  const level={...example,code:example.code.replace('Подойди к кольцу за энергией','ship и ring')};
+  const source=mock([level,{critical:'none',reason:'Уточнить обстановку',fixes:[
+    {field:'time',target:'',value:'day'},
+    {field:'weather',target:'',value:'fog'},
+    {field:'landmark',target:'',value:'tower'},
+    {field:'model',target:'ship',value:'lamp'}
+  ]}]);
+  const game=await writeGame({...source,prompt:'Ночью ищу фонарь'});
+  assert.equal(source.messages.length,2);
+  assert.equal(game.world.time,'night');
+  assert.equal(game.world.weather,'fog');
+  assert.equal(game.world.landmark,'tower');
+  assert.equal(game.program.code,level.code.replace('"ring"','"lamp"'));
+  assert.deepEqual(game.program.test,example.test);
+  assert.equal(verifyProgram(game.program).steps,3);
+  assert.deepEqual(parseGame(game),game);
+});
+test('Замечания вне списка не блокируют игру и не попадают в её код',async()=>{
+  const source=mock([example,{critical:'none',reason:'Мало подробностей',fixes:[
+    {field:'model',target:'ship',value:'win("Приз")'},
+    {field:'weather',target:'',value:'unknown'},
+    {field:'model',target:'missing',value:'box'},
+    {field:'__proto__',target:'',value:'unsafe'}
+  ]}]);
+  const game=await writeGame(source);
+  assert.equal(source.messages.length,2);
+  assert.equal(game.program.code,example.code);
+  assert.ok(!JSON.stringify(game).includes('unsafe'));
+});
+test('Критические ошибки и неподтверждённая проверка блокируют запуск без повторной генерации',async()=>{
+  const ok={critical:'none',reason:'',fixes:[]};
+  for(const answer of [...['unsafe','privacy','broken','impossible','fakeWin','invalid','__proto__'].map(critical=>({...ok,critical})),
+    null,{ok:true,reason:''},{...ok,ok:false},{...ok,fixes:null}]){
+    const source=mock([example,answer]);
+    const reasons=[];
+    assert.equal(await writeGame({...source,onReject:r=>reasons.push(r)}),null);
+    assert.equal(source.messages.length,2);
+    assert.equal(reasons.length,1);
+  }
 });

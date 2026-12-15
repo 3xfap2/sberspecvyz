@@ -7,7 +7,7 @@ export async function generateFixture(args){
     assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
     const {messages,response_format}=JSON.parse(request.body);
     const input=JSON.parse(messages[1].content);
-    let response={ok:true,reason:''};
+    let response={critical:'none',fixes:[],reason:''};
     if(response_format.json_schema.name==='igrolab_code'){
       assert.ok(input.stageTasks.football);
       assert.ok(response_format.json_schema.schema.properties.stages);
