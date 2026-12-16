@@ -100,7 +100,9 @@ export function expeditionScene(context) {
     if(flight)node.scaling.setAll(plan.ringRadius);
     if(flight){
       const size=2*(4.9-plan.challenge*.65);
-      ring(size,.38,0,0,0,'#ffb327',node).rotation.x=Math.PI/2;
+      const hoop=ring(size,.38,0,0,0,'#ffb327',node);
+      hoop.rotation.x=Math.PI/2;
+      hoop.applyFog=false;
       for(let j=0;j<12;j++){
         const angle=j*Math.PI/6;
         box(.45,.44,.56,Math.sin(angle)*size/2,Math.cos(angle)*size/2,0,'#fffad3',node,true).rotation.z=-angle;
@@ -169,7 +171,7 @@ export function expeditionScene(context) {
     }
     marker.position.set(x,Math.max(plan.height(x,z),.12)+.085,z);
     marker.scaling.setAll(flight?2:.98-lift*.18);
-    guides.forEach((g,i)=>g.setEnabled(i>=next && i<=next+1 && Math.hypot(g.position.x-x,g.position.z-z)<(low?58:103)*(world?.state.parameters.beaconHintRange??1)));
+    guides.forEach((g,i)=>g.setEnabled((flight&&i===next)||i>=next && i<=next+1 && Math.hypot(g.position.x-x,g.position.z-z)<(low?58:103)*(world?.state.parameters.beaconHintRange??1)));
     const dist=target?Math.hypot(target.x-x,target.z-z):0;
     compass.hidden=!target;
     if(target) compass.style.transform='rotate('+(Math.atan2(x-target.x,z-target.z)-yaw)+'rad)';

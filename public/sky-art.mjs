@@ -370,8 +370,6 @@ export function paintWorld(scene,camera,compact){
   };
 }
 
-// One mesh for the entire distant landscape. It follows the camera, so even
-// long races never run into decorative cliffs or towers.
 export function grove(scene,x,y,z,ice,compact){
   const m=batch(scene,'orchard');
   tree(m,x,z,1.1,ice?'ice':'teal',y);
@@ -395,11 +393,13 @@ export function panorama(scene,game,compact){
   const m=batch(scene,'painted-horizon');
   const cap=ice?'e0f9ff':hot?'fc7652':sand?'f8cd7d':space?'9088dc':style==='candy'?'ffabc8':'a6d974';
   const stone=ice?'75abcd':hot?'764964':sand?'d99765':space?'554988':'64979c';
+  // Keep the decorative layer behind playable routes but inside the sky sphere.
+  const radius=scene.getMeshByName('sky').scaling.x*75;
   const count=compact?18:28;
   for(let i=0;i<count;i++){
-    const a=tau*(i+rand()*.45)/count,d=52+rand()*12;
+    const a=tau*(i+rand()*.45)/count,d=radius*(.72+rand()*.08);
     const x=d*sin(a),z=d*cos(a),r=4+rand()*6;
-    const top=(world.terrain==='peaks'?16:7)*rand()+.8;
+    const top=(world.terrain==='peaks'?13:7)*rand()-(game.template==='flight'?6:1);
     if(town){
       m.box(x,top/2-9,z,r,top+18,r,i%2?'66759c':'779abb');
       m.box(x,top,z,r+1,.65,r+1,'b7d7e3');

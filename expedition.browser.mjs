@@ -33,6 +33,13 @@ export async function checkExpedition({send,evaluate,until,screenshot,pause}) {
       await send('Input.dispatchKeyEvent',{type:'keyUp',key:'w',code:'KeyW',windowsVirtualKeyCode:87});
     }
     await pause(250);
+    // The next ring can be 80 m ahead. The decorative cliffs must sit beyond it.
+    assert.ok(await evaluate(`(() => {
+      const points=${scene}.getMeshByName('painted-horizon').getVerticesData('position');
+      for(let i=0;i<points.length;i+=3)if(Math.hypot(points[i],points[i+2])<100)return false;
+      return true;
+    })()`));
+    if(template==='flight')assert.ok(await evaluate(scene+".getTransformNodeByName('beacon-1').isEnabled()"));
     await screenshot('check-'+template);
     assert.ok([9,25].includes(await evaluate(tiles)));
     await evaluate("document.getElementById('modalCloseBtn').click()");

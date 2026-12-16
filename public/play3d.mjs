@@ -166,7 +166,6 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
   const animateWorld = buildWorld({
     B, scene, scale: level.scale, open:!!plan, skyOnly: arcade || level.adventure, world: game.world, theme: game.theme, title: game.title, palette, box, ball, cylinder, ring, place, compact,
   });
-  panorama(scene,game,compact);
   const shadowMaterial = new B.StandardMaterial('contact-shadow', scene);
   shadowMaterial.diffuseColor = hex('#222236');
   shadowMaterial.disableLighting = true;
@@ -630,6 +629,7 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
     course = build({ B, scene, game, cue, hero, model, heroMotion, box, cylinder, ball, ring, material, camera, status, goal, controls, signal, compact,
       canvas, program, city, elevation, cast, world, contactShadow, plan, kit, sun, fill, marker, limbs, reduced, pixelModel });
   }
+  panorama(scene,game,compact);
   scenic({B,scene,game,program,compact,elevation},program?.radius??(arcade?48:Math.max(border,24)));
   if (onPreview) {
     scene.executeWhenReady(() => {

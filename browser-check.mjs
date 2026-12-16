@@ -351,6 +351,7 @@ try {
   const {press}=driver({send,evaluate,until,pause,screenshot});
   const {checkExpedition} = await import('./expedition.browser.mjs');
   await checkExpedition({send,evaluate,until,screenshot,pause});
+  if(process.argv.includes('--expedition'))return assert.deepEqual(errors,[]);
   const cta = ".hero-actions button";
   const hoverPoint = await evaluate(`(() => { const rect = document.querySelector('${cta}').getBoundingClientRect(); return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2}; })()`);
   assert.match(await evaluate(`getComputedStyle(document.querySelector('${cta}')).transitionProperty`), /scale/);
