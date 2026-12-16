@@ -78,7 +78,7 @@ if(!BABYLON.Engine.isSupported()){
       lift=Math.max(lift,(ground(x-ux*d*f,z-uz*d*f)+1-y-1.1)/f+1.1);
     }
     camera.position.set(x-ux*d,Math.max(1.3,y+lift),z-uz*d);
-    camera.setTarget(aim.set(x+ux*7,y+4.1-4*pitch,z+uz*7));
+    camera.setTarget(aim.set(x+ux*7,y+4.1-6*pitch,z+uz*7));
     const p=journey[stage];
     if(lastStage!==stage){
       lastStage=stage;

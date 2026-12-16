@@ -1,3 +1,4 @@
+import { grove } from './sky-art.mjs';
 import {districts} from './adventures.mjs';
 import {sample} from './expedition.mjs';
 import {savedMissions} from './missions.mjs';
@@ -12,7 +13,7 @@ export function sceneryFor(task,style,world){
 }
 
 // One backdrop and up to two near landmarks that can disappear behind the camera.
-export function scenic({B,scene,game,program,compact},extent){
+export function scenic({B,scene,game,program,compact,elevation=()=>0},extent){
   const world=game.world||{},seed=world.seed||1;
   const rand=(i,k)=>sample(seed,i,k);
   const style=world.biome&&world.biome!=='native'?world.biome:game.theme;
@@ -218,8 +219,14 @@ export function scenic({B,scene,game,program,compact},extent){
           tier(x,.01,z,2.55,2.3,.24,rock);
           tier(x,.25,z,2.32,2.2,.18,turf);
           if(sign<0||orbit||urban)landmark(type,x,.43,z,.78);
-          else for(let i=-1;i<2;i++)pine(x+i*1.3,.41,z+i,i?3:5);
+          else if(!hot&&!sea&&world.time!=='night'){
+            const trees=grove(scene,x,.41,z,ice,compact);
+            near.push({x,z,prop:trees});
+            trees.position.y=elevation(x,z);
+            trees.freezeWorldMatrix();
+          }else for(let i=-1;i<2;i++)pine(x+i*1.3,.41,z+i,i?3:5);
           const prop=flush('scenic-landmark');
+          prop.position.y=elevation(x,z);
           prop.freezeWorldMatrix();
           near.push({x,z,prop});
           break;
@@ -234,27 +241,27 @@ export function scenic({B,scene,game,program,compact},extent){
         }
       });
       for(let i=0;i<(compact?45:90);i++){
-        const x=(rand(i,98)-.5)*32,z=rand(i,74)*26-4;
+        const x=(rand(i,98)-.5)*32,z=rand(i,74)*26-4,y=elevation(x,z);
         if(coast){
-          if(clear(x,z,2))slab(x,.018,z,.28+rand(i,77)*1.5,.008,.075,'#84f4df');
+          if(clear(x,z,2))slab(x,y+.018,z,.28+rand(i,77)*1.5,.008,.075,'#84f4df');
           continue;
         }
         if(!clear(x,z,2.25))continue;
         if(i%4===0){
-          tier(x,0,z,.65,.36,.38,rock,5,.65);
-          tier(x+.43,0,z+.31,.38,.13,.21,ice?ivory:rock,5);
+          tier(x,y,z,.65,.36,.38,rock,5,.65);
+          tier(x+.43,y,z+.31,.38,.13,.21,ice?ivory:rock,5);
         }else if(orbit||ice||hot){
-          crystal(x,0,z,.44+rand(i,27)*.73,i%2?mint:ice?'#90bde7':honey);
-          crystal(x+.21,0,z-.12,.33+rand(i,13)*.32,orbit?'#cf89ff':mint);
+          crystal(x,y,z,.44+rand(i,27)*.73,i%2?mint:ice?'#90bde7':honey);
+          crystal(x+.21,y,z-.12,.33+rand(i,13)*.32,orbit?'#cf89ff':mint);
         }else if(urban){
-          tier(x,0,z,.23,.06,.65,'#ef6d29',6);
-          tier(x,.22,z,.19,.16,.13,ivory,6);
+          tier(x,y,z,.23,.06,.65,'#ef6d29',6);
+          tier(x,y+.22,z,.19,.16,.13,ivory,6);
         }else{
-          tier(x,0,z,.5,.38,.08,leaf,6,.65);
+          tier(x,y,z,.5,.38,.08,leaf,6,.65);
           for(let k=-1;k<=(i%3);k++){
             const h=.23+rand(i+k+1,6)*.36;
-            tier(x+k*.25,0,z,.04,.04,h,leaf,4);
-            tier(x+k*.25,h,z,.16,.08,.19,[red,honey,ivory][(i+k+1)%3],5);
+            tier(x+k*.25,y,z,.04,.04,h,leaf,4);
+            tier(x+k*.25,y+h,z,.16,.08,.19,[red,honey,ivory][(i+k+1)%3],5);
           }
         }
       }

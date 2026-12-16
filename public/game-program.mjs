@@ -36,6 +36,7 @@ export function createProgram(code, allowedText = () => true) {
   const solids=new Set();
   let forwardX=0,forwardZ=1;
   const calls=new Map(Object.entries({
+    flight(){if(!setup)fail('Полёт включается в setup');game.flight=true;},
     arena(r) {
       if(!setup||objects.size)fail('Задай размер до первого spawn');
       game.radius=range(r,18,60);
@@ -239,9 +240,15 @@ export function createProgram(code, allowedText = () => true) {
       }
     }
     Object.assign(state,{dt,action:Number(action),dx,dz,t:state.t+dt,x,z});
-    if(jump&&state.y===0&&velocity===0)velocity=10;
-    velocity-=22*dt;
+    if(game.flight){
+      if(jump)velocity=8;
+      velocity=Math.max(-3,velocity-7*dt);
+    }else{
+      if(jump&&state.y===0&&velocity===0)velocity=10;
+      velocity-=22*dt;
+    }
     state.y=Math.max(0,state.y+velocity*dt);
+    if(game.flight&&state.y>12){state.y=12;velocity=0;}
     if(state.y===0)velocity=0;
     for(const [id,v] of impulses){
       const o=object(id);

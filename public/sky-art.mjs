@@ -1,6 +1,6 @@
 import {ground,rim,islands,journey,buildings} from './sky-world.mjs';
 
-const B=globalThis.BABYLON;
+let B;
 const {sin,cos,PI,hypot}=Math, tau=2*PI;
 const colorCache=new Map();
 function rgb(hex){
@@ -9,6 +9,11 @@ function rgb(hex){
 }
 // Bake one directional light per triangle and batch by island or moving part.
 function batch(scene,name,parent){
+  B=globalThis.BABYLON;
+  if(!scene.getMaterialByName('paint')){
+    const mat=new B.StandardMaterial('paint',scene);
+    mat.disableLighting=true;mat.emissiveColor=B.Color3.White();mat.backFaceCulling=false;
+  }
   const vertices=[],colors=[],indices=[];
   const root=new B.Mesh(name,scene);
   root.parent=parent||null;
@@ -128,8 +133,8 @@ export function dragon(scene,baby=false){
   }};
 }
 
-function tree(m,x,z,s,kind){
-  const y=ground(x,z)-.23;
+function tree(m,x,z,s,kind,base=ground(x,z)){
+  const y=base-.23;
   m.tube(x,y,z,.17*s,1.66*s,.11*s,'915438',6);
   if(kind==='pink'){
     for(let j=0;j<5;j++){
@@ -141,8 +146,7 @@ function tree(m,x,z,s,kind){
     for(let j=0;j<3;j++)m.tube(x,y+(.62+j*.72)*s,z,(1.04-j*.17)*s,(1.68-j*.12)*s,0,palette[j],7);
   }
 }
-function home(m,x,z,s,roof){
-  const y=ground(x,z);
+function home(m,x,z,s,roof,y=ground(x,z)){
   m.box(x,y+.92*s,z,3*s,2.4*s,2.6*s,'fff0c8');
   for(const sign of [-1,1]){
     m.box(x+sign*s,y+1.23*s,z-1.325*s,.55*s,.64*s,.08*s,'345079');
@@ -155,8 +159,7 @@ function home(m,x,z,s,roof){
   m.box(x,y+.8*s,z-1.34*s,.86*s,1.65*s,.13*s,'90493c');
   m.box(x+.96*s,y+3*s,z+.51*s,.48*s,1.6*s,.48*s,'a96657');
 }
-function tower(m,x,z,s){
-  const y=ground(x,z);
+function tower(m,x,z,s,y=ground(x,z)){
   for(let i=0;i<4;i++)m.tube(x,y+(i*2.3-.6)*s,z,(2.3-i*.24)*s,2.35*s,(2.06-i*.24)*s,i%2?'f25744':'fff4d5',12);
   for(const h of [8.6,11.3])m.tube(x,y+h*s,z,2.13*s,.34*s,2.13*s,'2e4765',12);
   m.tube(x,y+8.9*s,z,1.45*s,2.4*s,1.45*s,'ffe365');
@@ -263,6 +266,7 @@ function landscape(scene,i,compact,rand){
 }
 
 export function paintWorld(scene,camera,compact){
+  B=globalThis.BABYLON;
   const paint=new B.StandardMaterial('paint',scene);
   paint.disableLighting=true;paint.emissiveColor=B.Color3.White();paint.backFaceCulling=false;paint.freeze();
   let seed=812;
@@ -364,4 +368,63 @@ export function paintWorld(scene,camera,compact){
     }else baby.root.rotation.y=PI;
     details.forEach((d,i)=>d.setEnabled(hypot(s.x-islands[i][0],s.z-islands[i][1])<(compact?36:68)));
   };
+}
+
+// One mesh for the entire distant landscape. It follows the camera, so even
+// long races never run into decorative cliffs or towers.
+export function grove(scene,x,y,z,ice,compact){
+  const m=batch(scene,'orchard');
+  tree(m,x,z,1.1,ice?'ice':'teal',y);
+  tree(m,x-1.3,z-1,.73,ice?'ice':'pink',y);
+  tree(m,x+1.3,z+.86,.81,ice?'ice':'lime',y);
+  for(let i=0;i<(compact?6:14);i++){
+    const a=2.4*i;
+    m.blob(x+1.7*cos(a),y+.08,z+1.7*sin(a),.21,.2,.24,ice?'f4ffff':i%2?'ffae38':'fffaaa',5,2);
+  }
+  return m.finish();
+}
+
+export function panorama(scene,game,compact){
+  const world=game.world||{};
+  const style=world.biome&&world.biome!=='native'?world.biome:game.theme;
+  const ice=style==='snow',hot=style==='volcano',sand=style==='desert',space=style==='space';
+  const town=style==='city'||game.template==='race';
+  const night=world.time==='night'||space;
+  let seed=world.seed||783;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const m=batch(scene,'painted-horizon');
+  const cap=ice?'e0f9ff':hot?'fc7652':sand?'f8cd7d':space?'9088dc':style==='candy'?'ffabc8':'a6d974';
+  const stone=ice?'75abcd':hot?'764964':sand?'d99765':space?'554988':'64979c';
+  const count=compact?18:28;
+  for(let i=0;i<count;i++){
+    const a=tau*(i+rand()*.45)/count,d=52+rand()*12;
+    const x=d*sin(a),z=d*cos(a),r=4+rand()*6;
+    const top=(world.terrain==='peaks'?16:7)*rand()+.8;
+    if(town){
+      m.box(x,top/2-9,z,r,top+18,r,i%2?'66759c':'779abb');
+      m.box(x,top,z,r+1,.65,r+1,'b7d7e3');
+      for(let j=0;j<4;j++)m.box(x,top-2-j*2,z,r+.1,.44,r+.1,night?'ffcc78':'a0daee');
+    }else if(space){
+      m.blob(x,top-3,z,r*.57,r*.45,r*.63,stone,6,3);
+      m.tube(x,top,z,1.9,4,0,cap,5);
+    }else{
+      const floating=game.template==='islands'||game.hero==='dragon'||style==='candy'||style==='ocean'&&i%5===1;
+      const base=floating?top-6:-30;
+      m.tube(x,base,z,floating?1:r*1.35,top-base,r*.76,stone,8);
+      m.tube(x,top,z,r*.78,1.5,hot?r*.46:r*.71,cap,8);
+      if(!hot&&!sand){
+        if(i%6===0&&world.landmark!=='none')tower(m,x,z,.56,top+1.5);
+        else if(i%4===0)home(m,x,z,1.24,ice?'6982ae':'e56952',top+1.5);
+        else for(let j=0;j<3;j++)tree(m,x+(j-1)*r*.39,z,1+rand(),ice?'ice':style==='candy'?'pink':'teal',top+1.45);
+        if(floating&&i%2){
+          const k=1-r*.68/d,X=x*k,Z=z*k;
+          m.beam([X,top+1.51,Z],[X,-22,Z],.96,'77e5f3');
+        }
+      }
+    }
+    if(!space&&i%3===0)for(let j=0;j<3;j++)m.blob(x+j*3,top+9,z,5,1.7+rand()*2,4,night?'867ba5':'fff4de',6,3);
+  }
+  const mesh=m.finish();mesh.infiniteDistance=true;
+  mesh.applyFog=false;
+  mesh.material.emissiveColor=rgb(night?'8076ae':world.time==='dusk'?'ffc1a8':'ffffff');
 }

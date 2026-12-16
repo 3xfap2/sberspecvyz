@@ -1,5 +1,6 @@
 import { createRun } from './season.mjs';
-import { districtAnimal } from './districts.mjs';
+import { districtAnimal, districtHeight } from './districts.mjs';
+import { dragon, panorama } from './sky-art.mjs';
 import { programScene, castFor } from './program3d.mjs';
 import { scenic } from './scenic.mjs';
 import { loadModels, animateHero, heroAsset } from './models.mjs';
@@ -123,10 +124,13 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
   if (kit) ids.push(...Object.values(kit).flat());
   const cast=program&&castFor(program,game.cast);
   if (program) ids.push(...program.assets,...[...cast.values()].filter(id=>id.startsWith('hero_')));
+  const city=program&&(game.world.biome==='city'||[...program.assets].some(id=>id.startsWith('city_')));
+  const elevation=program?.radius>18?districtHeight(game.world,program,city):()=>0;
   const animal=program?.radius>18 && districtAnimal(region.style,program);
   if(animal)ids.push(animal);
   const custom=art&&/^[0-7]{144}$/.test(art)&&/[1-7]/.test(art)&&!['puzzle','race'].includes(game.template);
-  const asset = custom || game.template === 'puzzle' ? null : heroAsset(game.hero);
+  const winged=!custom&&game.hero==='dragon'&&game.template!=='puzzle';
+  const asset = winged || custom || game.template === 'puzzle' ? null : heroAsset(game.hero);
   if (asset) ids.push(asset);
   const model = await loadModels(B,scene,[...new Set(ids)],signal);
   if (signal.aborted) { scene.dispose(); engine.dispose(); return; }
@@ -162,6 +166,7 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
   const animateWorld = buildWorld({
     B, scene, scale: level.scale, open:!!plan, skyOnly: arcade || level.adventure, world: game.world, theme: game.theme, title: game.title, palette, box, ball, cylinder, ring, place, compact,
   });
+  panorama(scene,game,compact);
   const shadowMaterial = new B.StandardMaterial('contact-shadow', scene);
   shadowMaterial.diffuseColor = hex('#222236');
   shadowMaterial.disableLighting = true;
@@ -343,7 +348,7 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
   if(sprites?.decor&&!game.director?.cast.some(c=>c.role==='decor')){
     for(const [x,z] of [[-6,3],[6,3],[-13,11],[13,11],[-8,-7],[8,-7]]){
       const decor=pixelModel('decor',3);
-      if(decor)decor.position.set(x,0,z);
+      if(decor)decor.position.set(x,elevation(x,z),z);
     }
   }
   function drawnHero(){
@@ -356,7 +361,14 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
     };
   }
 
-  const heroMotion = custom?drawnHero():animateHero(model,hero,asset);
+  function dragonHero(){
+    const actor=dragon(scene);
+    actor.root.parent=hero;
+    actor.root.position.y=.8;
+    actor.root.scaling.setAll(.73);
+    return moving=>actor.pose(performance.now()/1000,moving||hero.position.y>.25);
+  }
+  const heroMotion = winged?dragonHero():custom?drawnHero():animateHero(model,hero,asset);
   if (!heroMotion) {
     const bodyColor = heroColors[game.hero] || heroColors.robot;
     const jacket = { fox: '#596c51', robot: '#1858ac', crab: '#aa5257', cat: '#8b5577' }[game.hero] || '#1858ac';
@@ -616,9 +628,9 @@ async function renderGame({ art, sprites, program, onAdvance, canvas, controls, 
     marker.setEnabled(false);
     const build = program ? programScene : plan ? expeditionScene : game.template === 'survival' ? survivalScene : game.template === 'puzzle' ? puzzleScene : courseScene;
     course = build({ B, scene, game, cue, hero, model, heroMotion, box, cylinder, ball, ring, material, camera, status, goal, controls, signal, compact,
-      canvas, program, cast, world, contactShadow, plan, kit, sun, fill, marker, limbs, reduced, pixelModel });
+      canvas, program, city, elevation, cast, world, contactShadow, plan, kit, sun, fill, marker, limbs, reduced, pixelModel });
   }
-  scenic({B,scene,game,program,compact},program?.radius??(arcade?48:Math.max(border,24)));
+  scenic({B,scene,game,program,compact,elevation},program?.radius??(arcade?48:Math.max(border,24)));
   if (onPreview) {
     scene.executeWhenReady(() => {
       if (!signal.aborted) scene.onAfterRenderObservable.addOnce(() => onPreview(canvas));

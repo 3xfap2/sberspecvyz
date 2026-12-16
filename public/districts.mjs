@@ -7,7 +7,18 @@ export function districtAnimal(style,program){
   return {forest:'hero_bunny',snow:'hero_penguin',ocean:'hero_bluetang',city:'hero_duck',candy:'hero_chick'}[style]??null;
 }
 
-function wildlife(ctx,style){
+const flat=()=>0;
+export function districtHeight(world,program,city){
+  if(city||program.match||world.terrain==='flat'||world.biome==='ocean'||
+    [...program.objects.values()].some(o=>['goal','beam','water','ball'].includes(o.model)||/^(m\d_)?(vehicle|car|taxi|wall|rail|spot)/.test(o.id)))return flat;
+  const seed=world.seed%70,r=program.radius,amplitude=world.terrain==='peaks'?2.4:1.55;
+  return (x,z)=>{
+    const edge=Math.max(0,Math.min(1,(r-Math.max(Math.abs(x),Math.abs(z)))/9));
+    return amplitude*Math.sin((x+seed)*.105)*Math.cos((z-seed)*.117)*edge;
+  };
+}
+
+function wildlife(ctx,style,height){
   const {program,compact,model,contactShadow,reduced}=ctx;
   const animal=districtAnimal(style,program);
   if(!animal)return;
@@ -49,15 +60,16 @@ function wildlife(ctx,style){
       if(walk)walk.speedRatio=flee?1.8:1;
       root.position.x=Math.max(x-4,Math.min(x+4,root.position.x+ax*scale));
       root.position.z=Math.max(z-2.8,Math.min(z+2.8,root.position.z+az*scale));
-      root.position.y=style==='ocean'?.68+.22*Math.sin(2*a):0;
+      const ground=height(root.position.x,root.position.z);
+      root.position.y=ground+(style==='ocean'?.68+.22*Math.sin(2*a):0);
       root.rotation.y=Math.atan2(ax,az);
-      shadow.position.set(root.position.x,.035,root.position.z);
+      shadow.position.set(root.position.x,ground+.035,root.position.z);
     }
   };
 }
 
 // The same footprint is used by the ground, the minimap and detail culling.
-function neighbourhoods(ctx,g,palette,city){
+function neighbourhoods(ctx,g,palette,city,height){
   const {B,scene,program,game,box,cylinder,ball}=ctx;
   const {seed,layout,route}=game.world;
   const groups=new Map();
@@ -69,6 +81,7 @@ function neighbourhoods(ctx,g,palette,city){
   }
   const limits=[],batches=new Map();
   function add(mesh){
+    mesh.position.y+=height(mesh.position.x,mesh.position.z);
     if(!batches.has(mesh.material))batches.set(mesh.material,[]);
     batches.get(mesh.material).push(mesh);
     return mesh;
@@ -312,7 +325,8 @@ export function districts(ctx,city,shadow){
     g.restore();
   }
   g.lineJoin='round';g.lineCap='round';
-  const built=program.match?(x,z)=>Math.abs(x)<17&&Math.abs(z)<18:neighbourhoods(ctx,g,palette,city);
+  const height=ctx.elevation;
+  const built=program.match?(x,z)=>Math.abs(x)<17&&Math.abs(z)<18:neighbourhoods(ctx,g,palette,city,height);
   const net=[...program.objects.values()].find(o=>o.model==='goal' && /^m\d_net$/.test(o.id));
   if(program.match){
     for(let i=0;i<12;i++){
@@ -340,7 +354,15 @@ export function districts(ctx,city,shadow){
     g.restore();
   }
   tex.update();
-  const floor=B.MeshBuilder.CreateGround('district-floor',{width:side,height:side},scene);
+  const floor=B.MeshBuilder.CreateGround('district-floor',{width:side,height:side,
+    subdivisions:height===flat?1:Math.ceil(side/(compact?1.7:1.2))},scene);
+  if(height!==flat){
+    const key=B.VertexBuffer.PositionKind,vertices=floor.getVerticesData(key);
+    for(let i=0;i<vertices.length;i+=3)vertices[i+1]=height(vertices[i],vertices[i+2]);
+    floor.setVerticesData(key,vertices);
+    floor.convertToFlatShadedMesh();
+    floor.refreshBoundingInfo();
+  }
   const soil=new B.StandardMaterial('soil',scene);
   soil.diffuseTexture=tex;soil.specularColor=B.Color3.Black();floor.material=soil;
   floor.receiveShadows=true;floor.isPickable=false;
@@ -356,10 +378,10 @@ export function districts(ctx,city,shadow){
     if(Math.hypot(x,z)<5||[...program.objects.values()].some(o=>Math.hypot(o.x-x,o.z-z)<o.size+4))continue;
     if(built(x,z))continue;
     const id=tree[i%tree.length];
-    const prop=model(id,x,0,z,1.3+sample(seed,i,13)*2,i*.73);
+    const prop=model(id,x,height(x,z),z,1.3+sample(seed,i,13)*2,i*.73);
     if(prop)lod.push(prop.root);
     if(prop&&i%4===0){
-      const shrub=model(tree[(i+1)%tree.length],x+.9,0,z+.55,.55+u,i);
+      const shrub=model(tree[(i+1)%tree.length],x+.9,height(x+.9,z+.55),z+.55,.55+u,i);
       if(shrub)lod.push(shrub.root);
     }
   }
@@ -377,8 +399,8 @@ export function districts(ctx,city,shadow){
   camera.maxZ=180;
   const sky=scene.getMeshByName('sky');
   sky.scaling.setAll(2);
-  const weather=atmosphere({...ctx,plan:{world:game.world,seed,style,road:()=>Infinity,built,height:()=>0},sky,shadow});
-  const wander=program.match?()=>{}:wildlife(ctx,style);
+  const weather=atmosphere({...ctx,plan:{world:game.world,seed,style,road:()=>Infinity,built,height},sky,shadow});
+  const wander=program.match?()=>{}:wildlife(ctx,style,height);
   let last=-1;
   function update(time,low){
     const {x,y,z,t}=program.state;

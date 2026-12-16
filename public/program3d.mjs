@@ -23,7 +23,7 @@ export function programScene(ctx) {
   const castRules=new Map(game.director?.cast.map(c=>[c.id,c]));
   const {world}=ctx, companion=world&&mira(ctx);
   let remainder=0,lastScoreAt=0,lastFocus=null,stalls=0,lastSample=-10;
-  const city=game.world.biome==='city'||[...program.assets].some(id=>id.startsWith('city_'));
+  const {city,elevation}=ctx;
   scene.fogDensity=game.world.weather==='fog'?.031:.010;
   scene.ambientColor=new B.Color3(.15,.16,.22);
   ctx.fill.intensity=game.world.time==='night'?.45:.92;
@@ -304,6 +304,7 @@ export function programScene(ctx) {
     for(let i=0;i<count;i++){
       const angle=i*2*Math.PI/count;
       const lamp=ring(.8,.16,square.x+Math.cos(angle)*4,1.8,square.z+Math.sin(angle)*4,i%2?'#ffcd48':'#54ffe4');
+      lamp.position.y+=elevation(lamp.position.x,lamp.position.z);
       lamp.rotation.x=Math.PI/2;
       lamp.setEnabled(false);lamps.push(lamp);
     }
@@ -322,7 +323,7 @@ export function programScene(ctx) {
   signal.addEventListener('abort',()=>alternate.remove(),{once:true});
   let jump=false;
   const leap=button.cloneNode(false);
-  leap.textContent=compact?'Прыжок':'Прыжок · Q';
+  leap.textContent=(program.flight?'Взмах':'Прыжок')+(compact?'':' · Q');
   leap.style.bottom='82px';
   leap.onclick=()=>{jump=true;};
   button.after(leap);
@@ -385,7 +386,7 @@ export function programScene(ctx) {
     if(index!==program.index)return;
     if(program.ended==='win')for(const [i,lamp] of lamps.entries()){
       lamp.setEnabled(true);
-      if(!low&&!reduced)lamp.position.y=2+Math.sin(time*2+i)*.45;
+      if(!low&&!reduced)lamp.position.y=2+elevation(lamp.position.x,lamp.position.z)+Math.sin(time*2+i)*.45;
     }
     environment?.update(time,low);guide?.(yaw,previous,acted);
     if(shadows)scene.shadowsEnabled=!low;
@@ -402,17 +403,19 @@ export function programScene(ctx) {
       if(!inView)continue;
       if(o.scale)root.scaling.setAll(o.scale*scale);
       if(!low&&!reduced)animate?.(time);
-      root.position.set(o.x,o.y+base,o.z);
+      const groundY=elevation(o.x,o.z);
+      root.position.set(o.x,o.y+base+groundY,o.z);
       const dx=state.x-o.x,dz=state.z-o.z;
       const facing=responsive && dx*dx+dz*dz<(program.helped?36:18) && (program.focus===o || castRules.get(o.id)?.lines || game.dialogue?.[o.id] || /_(postman|mira|guest\d*)$/.test(o.id));
       const angle=facing?Math.atan2(dx,dz):o.angle;
       const diff=angle-root.rotation.y;
       root.rotation.y=responsive&&started&&!reduced
         ?root.rotation.y+Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*10)):angle;
-      disc.position.set(o.x,.04,o.z);
+      disc.position.set(o.x,.04+groundY,o.z);
     }
     const onDeck=decks.some(o=>o.visible&&Math.abs(o.x-state.x)<=2&&Math.abs(o.z-state.z)<=2);
-    const floor=onDeck?.4:.04;
+    const terrainY=elevation(state.x,state.z);
+    const floor=terrainY+(onDeck?.4:.04);
     hero.position.set(state.x,state.y+floor,state.z);
     companion?.(time,low,yaw);
     shade.position.set(state.x,floor,state.z);
@@ -427,7 +430,7 @@ export function programScene(ctx) {
     const show=!!(f?.visible&&!program.ended);
     pointer.setEnabled(show);
     if(show){
-      pointer.position.set(f.x,f.y+.09,f.z);
+      pointer.position.set(f.x,f.y+.09+elevation(f.x,f.z),f.z);
       pointer.scaling.setAll(Math.max(.75,f.size*.43)+Math.sin(time*4)*.045);
     }
     const rising=game.clockTown&&objects.get('sun').visible;
@@ -442,10 +445,10 @@ export function programScene(ctx) {
     const x=state.x+(follow?(f.x-state.x)*follow:0),z=state.z+(follow?(f.z-state.z)*follow:0);
     const height=program.match?8.6:encounter?5.4:4.85;
     const side=program.match?3.5:0;
-    target.set(x-s*reach+c*side,zoom*height+state.y*.35,z-c*reach-s*side);
+    target.set(x-s*reach+c*side,zoom*height+terrainY+state.y*(program.flight?.9:.35),z-c*reach-s*side);
     B.Vector3.LerpToRef(camera.position,target,!started||reduced?1:1-Math.exp(-dt*9),camera.position);
     started=true;
-    camera.setTarget(target.set(x+s*2,(rising?5:encounter?2.45:1.55)+state.y*.38,z+c*2));
+    camera.setTarget(target.set(x+s*2,(rising?5:encounter?2.45:1.55)+terrainY+state.y*(program.flight?.9:.38),z+c*2));
     const heading=program.match?program.board+' · '+program.hint:program.hint;
     if(lastHint!==heading || lastScore!==program.score){
       const tone=lastHint.includes('плитку')?Number(lastHint.match(/плитку (\d)/)?.[1]):0;

@@ -90,7 +90,7 @@ export function createRun(spec,allowedText){
       return null;
     },
     rounds:routes.length,waiting:false,
-    get objects(){return inner.objects;},get assets(){return inner.assets;},get radius(){return inner.radius;},
+    get objects(){return inner.objects;},get assets(){return inner.assets;},get radius(){return inner.radius;},get flight(){return inner.flight;},
     get state(){return inner.state;},get match(){return inner.match;},get board(){return inner.board;},
     get focus(){return inner.focus;},get inReach(){return inner.inReach;},
     get score(){return total+inner.score;},get ended(){return run.waiting?'':inner.ended;},set ended(value){inner.ended=value;},set hint(value){inner.hint=value;},
