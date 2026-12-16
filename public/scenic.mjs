@@ -62,7 +62,13 @@ export function scenic({B,scene,game,program,compact,elevation=()=>0},extent){
     tier(x,y+s*.19,z,.32*s,.05*s,.56*s,leaf,7);
     tier(x,y+s*.46,z,.245*s,0,.54*s,ice?ivory:hot?honey:space?mint:'#5cbd6c',7,1,.26);
   }
+  const generated=game.program?.code?.startsWith('let roamingV2=1,');
   function crystal(x,y,z,s,col){
+    // Leave collectible silhouettes to the authored world.
+    if(generated){
+      tier(x,y,z,.32*s,.14*s,.28*s,rock,6,.76);
+      return;
+    }
     tier(x,y,z,s*.12,s*.16,s*.68,col,5);
     tier(x,y+s*.68,z,s*.16,0,s*.32,ivory,5);
   }
@@ -253,6 +259,8 @@ export function scenic({B,scene,game,program,compact,elevation=()=>0},extent){
         }else if(orbit||ice||hot){
           crystal(x,y,z,.44+rand(i,27)*.73,i%2?mint:ice?'#90bde7':honey);
           crystal(x+.21,y,z-.12,.33+rand(i,13)*.32,orbit?'#cf89ff':mint);
+        }else if(urban&&generated){
+          slab(x,y+.01,z,.44,.015,.44,ink);
         }else if(urban){
           tier(x,y,z,.23,.06,.65,'#ef6d29',6);
           tier(x,y+.22,z,.19,.16,.13,ivory,6);

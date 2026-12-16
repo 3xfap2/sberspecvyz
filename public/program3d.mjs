@@ -1,3 +1,5 @@
+import {isFree} from './free-world.mjs';
+import { isCarried, padProgress } from './game-program.mjs';
 import { animateHero } from './models.mjs';
 import { mira } from './world-ui.mjs';
 import { missionGuide } from './mission-guide.mjs';
@@ -20,6 +22,15 @@ export function programScene(ctx) {
   const {B,scene,program,game,hero,model,box,cylinder,ball,ring,contactShadow,sun,camera,
     controls,canvas,signal,status,goal,compact,limbs,heroMotion,reduced,cue}=ctx;
   const {objects,state,index}=program;
+  const roaming=isFree(game);
+  const generated=roaming&&game.program.code.startsWith('let roamingV2=1,');
+  const gems=roaming?[...objects.values()].filter(o=>/^gem[0-7]$/.test(o.id)):[];
+  let notice='',noticeUntil=0,previousFound=0,readyForRewards=false;
+  const track=document.createElement('progress');
+  track.max=1;track.hidden=true;
+  track.style.cssText='width:100%;height:8px;accent-color:#6244ed;vertical-align:middle';
+  track.setAttribute('aria-label','Прогресс задания');
+  signal.addEventListener('abort',()=>track.remove(),{once:true});
   const castRules=new Map(game.director?.cast.map(c=>[c.id,c]));
   const {world}=ctx, companion=world&&mira(ctx);
   let remainder=0,lastScoreAt=0,lastFocus=null,stalls=0,lastSample=-10;
@@ -374,7 +385,7 @@ export function programScene(ctx) {
             }
             lastFocus=program.focus;lastScoreAt=state.t;stalls=0;
           }
-          if(program.ended==='lose'||(!program.ended&&state.t-lastScoreAt>=25*(stalls+1)&&!world.state.offer)){
+          if(program.ended==='lose'||(!roaming&&!program.ended&&state.t-lastScoreAt>=25*(stalls+1)&&!world.state.offer)){
             stalls++;
             world.event({op:'sample',seconds:Math.min(7200,Math.max(1,Math.round(state.t-lastScoreAt))),errors:0,falls:program.ended?1:0,cleared:false});
           }
@@ -397,7 +408,7 @@ export function programScene(ctx) {
     hero.setEnabled(!driving&&!riding);
     if(driving&&(dx||dz))taxi.angle=Math.atan2(dx,dz);
     for(const {o,root,animate,responsive,scale,base,disc} of nodes){
-      const inView=o.visible&&(!wide||Math.hypot(o.x-state.x,o.z-state.z)<(low?29:49));
+      const inView=o.visible&&!isCarried(o)&&(!wide||Math.hypot(o.x-state.x,o.z-state.z)<(low?29:49));
       root.setEnabled(inView);
       disc.setEnabled(inView&&o.y<1);
       if(!inView)continue;
@@ -427,7 +438,7 @@ export function programScene(ctx) {
       arm.rotation.x=-leg.rotation.x;
     }
     const f=program.focus;
-    const show=!!(f?.visible&&!program.ended);
+    const show=!!(f?.visible&&!isCarried(f)&&!program.ended);
     pointer.setEnabled(show);
     if(show){
       pointer.position.set(f.x,f.y+.09+elevation(f.x,f.z),f.z);
@@ -449,13 +460,41 @@ export function programScene(ctx) {
     B.Vector3.LerpToRef(camera.position,target,!started||reduced?1:1-Math.exp(-dt*9),camera.position);
     started=true;
     camera.setTarget(target.set(x+s*2,(rising?5:encounter?2.45:1.55)+terrainY+state.y*(program.flight?.9:.38),z+c*2));
-    const heading=program.match?program.board+' · '+program.hint:program.hint;
+    let heading=program.match?program.board+' · '+program.hint:program.hint;
+    const plate=padProgress(f);
+    const step=!program.match&&!roaming&&heading.match(/(?:^| · )(\d+)\/(\d+) · [^·]+$/u);
+    let progress=step?(Number(step[1])-1)/Number(step[2]):null;
+    if(plate)progress=plate;
+    if(generated){
+      const total=game.program.test.length-1,done=Math.min(total,Math.floor(program.score/25));
+      const rank=done===total?'Мастер':done>0?'Исследователь':'Новичок';
+      progress=done/total;
+      heading=rank+' · '+done+'/'+total+' · '+program.hint;
+    }else if(roaming){
+      const found=gems.reduce((n,o)=>n+Number(!o.visible),0);
+      if(readyForRewards&&program.score>lastScore){
+        const bonus=program.score-lastScore;
+        notice=found>previousFound?(found===3?'Сундук появился у центра!':found===8?'Все находки собраны!':bonus===15?'Серия!':'Находка!'):
+          bonus===15?'Щенок помогает собирать!':bonus===25?'Первый гол!':'Батут открыт!';
+        notice+=' +'+bonus;
+        noticeUntil=state.t+2;
+      }
+      previousFound=found;readyForRewards=true;
+      const rank=program.score>=140?'Мастер':program.score>=65?'Следопыт':program.score>=25?'Искатель':'Новичок';
+      const message=state.t<noticeUntil&&!program.ended?notice:program.hint;
+      heading=rank+' · '+found+'/8 · '+message;
+      progress=found/8;
+    }
+    track.hidden=progress===null||!!program.ended;
+    if(!track.hidden)track.value=progress;
     if(lastHint!==heading || lastScore!==program.score){
       const tone=lastHint.includes('плитку')?Number(lastHint.match(/плитку (\d)/)?.[1]):0;
       lastHint=heading;const scored=program.score!==lastScore;lastScore=program.score;
-      status.textContent=(controls.hidden?lastHint:lastHint.replace(/\bE\b/g,'«Действие»'))+(lastScore&&!program.match?' · '+lastScore:'');
-      if(state.t>.1&&(!program.match||scored))cue?.(tone||'pass');
+      status.textContent=(controls.hidden?lastHint:lastHint.replace(/\bE\b/g,'«Действие»'))+(lastScore&&!program.match?' · '+lastScore+(roaming?' очк.':''):'');
+      if(progress!==null)status.append(track);
+      if(state.t>.1&&(!roaming||scored)&&(!program.match||scored))cue?.(tone||'pass');
     }
+    if(!track.hidden&&!track.isConnected)status.append(track);
     alternate.hidden=!program.fork;
     if(program.fork&&game.director?.paths.length){
       [alternate.textContent,button.textContent]=program.fork;

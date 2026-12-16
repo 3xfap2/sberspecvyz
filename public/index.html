@@ -1237,7 +1237,12 @@
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./landing.css">
   <script type="module" src="./landscape.mjs"></script>
-</head>
+<style>
+.play-mode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-weight:800;margin:16px 0 6px}
+.play-mode select{font:inherit;color:#393482;background:#f4f2ff;border:1px solid #c9c4fc;border-radius:14px;padding:10px 14px;max-width:100%}
+#styleTip{font-size:15px;line-height:1.45;margin:4px 0 16px}
+#cabCreateForm.free-play :is(#studioTasks,#ideaPlan,.chips-list){display:none!important}
+</style></head>
 <body>
 
   <!-- ========================================================================
@@ -1551,7 +1556,9 @@
                     </div>
                     <b>2. Нажми «Создать игру»</b>
                   </div>
-                  <div class="studio-selectors">
+                  <label class="play-mode">Как играть?
+        <select id="playStyle"><option value="story">Сюжетная игра</option><option value="free">Свободный мир</option></select></label>
+        <p id="styleTip" aria-live="polite">Выполняй задания и проходи этапы истории.</p><div class="studio-selectors">
                     <div class="studio-choice-group" role="group" aria-labelledby="createDifficultyLabel">
                       <span class="studio-choice-label" id="createDifficultyLabel">Сложность</span>
                       <div class="studio-pills" id="createDifficultyGroup">
@@ -2468,6 +2475,11 @@
       if(key){sessionStorage.removeItem(key);saveReceipts.delete(result);}
     }
     async function gameApi(path, body, cloudId) {
+      if(['game-specs','game-object-edits','game-inspiration'].includes(path)){
+        const {offTopic,ideaError}=await import('./child-text.mjs');
+        if(offTopic(body.prompt??body.reference))throw Error(ideaError);
+        if(/^let roamingV[12]=1,/.test(body.current?.program?.code))body={...body,playStyle:'free'};
+      }
       if (location.protocol === 'file:') throw new Error('Запусти Игролаб через сервер, чтобы создавать и публиковать 3D-игры.');
       if(!['game-specs','game-surprise','game-inspiration'].includes(path))return sendRequest(path,body);
       if((path==='game-specs'&&!body.current&&!body.worldId||path==='game-surprise'&&body.action!=='questions')&&shelf.drafts.length>=20)
@@ -2517,7 +2529,7 @@
           if(confirm('Запрос мог быть оплачен. Разрешить новую платную попытку при следующем нажатии?'))sessionStorage.removeItem(key);
         }else if(key&&response.status<500)sessionStorage.removeItem(key);
         if (!response.ok) throw Object.assign(new Error(result.error?.message || 'Что-то помешало запросу. Попробуй ещё раз.'),{
-          offerDemo:path==='game-specs'&&body?.useCloud===true&&!body.current&&[422,429,502,503].includes(response.status)
+          offerDemo:path==='game-specs'&&body.playStyle!=='free'&&body?.useCloud===true&&!body.current&&[422,429,502,503].includes(response.status)
         });
         return result.data;
       }
@@ -2731,7 +2743,7 @@
       });
     });
 
-    document.getElementById('studioForm').addEventListener('submit', (e) => {
+    document.getElementById('studioForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const idea = ideaInput.value.trim();
       if (!idea) {
@@ -2741,6 +2753,8 @@
         return;
       }
 
+      const {offTopic,ideaError}=await import('./child-text.mjs');
+      if(offTopic(idea)){studioFeedback.textContent=ideaError;return;}
       studioFeedback.textContent = '';
       openWorkspace('cabinet', 'create', idea);
     });
@@ -2931,6 +2945,14 @@
       grid.appendChild(newCard);
     }
 
+    const playStyle=document.getElementById('playStyle');
+    playStyle.onchange=()=>{
+      const free=playStyle.value==='free';
+      document.getElementById('cabCreateForm').classList.toggle('free-play',free);
+      document.getElementById('styleTip').textContent=free?'С ИИ мир и занятия создаются по твоей идее. Опиши, что хочешь делать. Без ИИ доступна готовая прогулка с поиском сокровищ.':'Выполняй задания и проходи этапы истории.';
+      document.getElementById('cloudChoiceInfo').querySelectorAll('p').forEach(p=>p.hidden=free);
+      document.getElementById('cabIdeaInput').placeholder=free?'Например, робот в снежном лесу или дракон в горах':'Например, лиса ищет карту старой башни';
+    };
     // Создание игры внутри кабинета
     document.getElementById('cabCreateForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2943,6 +2965,8 @@
         fb.className = 'studio-feedback';
         return;
       }
+      const {offTopic,ideaError}=await import('./child-text.mjs');
+      if(offTopic(idea)){fb.className='studio-feedback';fb.textContent=ideaError;return;}
       const saved = await generateAndPlay(idea, fb, bar, e.currentTarget.querySelector('[type=submit]'));
       if (saved && inp.value.trim() === idea) inp.value = '';
     });
@@ -2954,6 +2978,7 @@
       feedback.textContent = '';
       const panel=document.getElementById('labWait');
       const resume=document.getElementById('waitResume');
+      const free=playStyle.value==='free';
       if(!alternative&&document.getElementById('useCloud').checked){
         const star=document.getElementById('catchStar');
         let score=0,cell=7;
@@ -2977,9 +3002,9 @@
       }, 15000);
       try {
         const choices = studioControls ? studioControls.getChoices() : { difficulty: 'normal' };
-        feedback.textContent = 'Придумываем правила и проверяем, можно ли победить…';
+        feedback.textContent = free?'Собираем свободный мир…':'Придумываем правила и проверяем, можно ли победить…';
         const drawings=pixelArt.value();
-        const result = await gameApi('game-specs', { prompt: idea, ...choices, drawings:drawingRoles(drawings), ...(alternative?{localAlternative:true}:{}) }, alternative?null:'useCloud');
+        const result = await gameApi('game-specs', { prompt: idea, ...choices, ...(free?{playStyle:'free'}:{}), drawings:drawingRoles(drawings), ...(alternative?{localAlternative:true}:{}) }, alternative?null:'useCloud');
         const draft = await upsertDraft(alternative?result.game.title:idea, result, null, drawings);
         pixelArt.clear();
         feedback.textContent = 'Игра сохранена в «Моих играх».';
@@ -2987,7 +3012,7 @@
         const {plan,comparePlan}=await toolsPlan;
         panel.onclose=null;
         panel.close();
-        openGameModal({...buildPreviewGame(draft),review:comparePlan(plan(idea,null,choices.difficulty),result.game)});
+        openGameModal({...buildPreviewGame(draft),review:free?null:comparePlan(plan(idea,null,choices.difficulty),result.game)});
         document.getElementById('ideaPlan').replaceChildren();
         return true;
       } catch (failure) {
@@ -3046,7 +3071,8 @@
     async function launchBlocks(draft){
       const input=document.getElementById('cabIdeaInput');
       const prompt=draft?.idea||input.value.trim()||'Моя игра из блоков';
-      const {suitableText}=await import('./child-text.mjs');
+      const {suitableText,offTopic,ideaError}=await import('./child-text.mjs');
+      if(offTopic(prompt))throw Error(ideaError);
       if(!suitableText(prompt,300))throw Error('Опиши игру без грубых слов, ссылок и личных данных.');
       const difficulty=draft?.gameSpec?.difficulty||studioControls.getChoices().difficulty;
       const {openBlocks}=await import('./block-studio.mjs');
@@ -3377,7 +3403,8 @@
           restart:restart===true,reopen:()=>startQuest(),generate:async(prompt,stream)=>{
             const draft=loadDrafts().find(d=>d.id===draftId);
             if(!draft||draft.version!==activeGame.version)throw new Error('Открой последнюю версию.');
-            const result=await gameApi('game-specs',{prompt,worldId:draftId,difficulty:stream.state.difficulty});
+            if(game.program?.code?.startsWith('let roamingV2=1,'))throw Error('Для нового мира открой создание игры и выбери свободный мир с ИИ.');
+            const result=await gameApi('game-specs',{prompt,worldId:draftId,difficulty:stream.state.difficulty,...(/^let roamingV[12]=1,/.test(game.program?.code)?{playStyle:'free'}:{})});
             if(session.signal.aborted)return;
             if(!result.game.program)throw new Error('Для этой главы попробуй задание из автономной студии, например «Курьер».');
             if(!await stream.write('chapter',{draft:draftId,gameSpec:result.game,draftVersion:draft.version,

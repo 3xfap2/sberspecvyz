@@ -1,4 +1,5 @@
-import { suitableText } from './child-text.mjs';
+import {freeWorld} from './free-world.mjs';
+import { suitableText, offTopic, ideaError } from './child-text.mjs';
 import {prepareSeason} from './season.mjs';
 import { buildMissions, missionIds, missionStory } from './missions.mjs';
 import { playGame } from './play3d.mjs';
@@ -6,6 +7,14 @@ import {mountCatalog} from './task-catalog.mjs';
 
 const $=id=>document.getElementById(id);
 const input=document.querySelector('textarea');
+function styleChanged(){
+  const free=$('playStyle').value==='free';
+  $('styleTip').textContent=free?'Исследуй мир без таймера. Ищи сокровища, бей по мячу и приручи щенка. Этот режим бесплатный и работает без ИИ.':'Выполняй задания и проходи этапы истории.';
+  input.placeholder=free?'Например, лиса в снежном лесу ночью':'Например, панда играет в футбол и строит мост';
+  $('options').hidden=free;$('options').style.display=free?'none':'';$('offlineTasks').hidden=free;
+  display();
+}
+$('playStyle').onchange=styleChanged;
 const historyKey='igrolab-local-recent-v1';
 async function loadRecent(){
   let list;
@@ -33,7 +42,7 @@ function display(){
   $('recent').replaceChildren();
   if(!recent.length)$('recent').textContent='Здесь появятся твои игры на этом устройстве.';
   for(const entry of recent){
-    const play=button('recent',entry.text,()=>start(entry));
+    const play=button('recent',(entry.playStyle==='free'?'Свободный мир · ':'')+entry.text,()=>start(entry));
     const remove=button('recent','Удалить',()=>{
       const dialog=$('removeGame');
       dialog.querySelector('strong').textContent=entry.text;
@@ -48,7 +57,7 @@ function display(){
     group.append(play,remove);$('recent').append(group);
   }
   const keys=missionIds(input.value);
-  $('story').hidden=keys.length<2||keys.length>3;
+  $('story').hidden=$('playStyle').value==='free'||keys.length<2||keys.length>3;
   $('story').textContent=$('story').hidden?'':missionStory(keys);
 }
 mountCatalog($('offlineTasks'),input,$('options'));
@@ -58,14 +67,16 @@ function stop(){
   $('game').hidden=true;document.querySelector('main').hidden=false;
 }
 async function start(entry){
-  const {text,difficulty}=entry;
+  const {text,difficulty,playStyle='story'}=entry;
+  if(offTopic(text)){$('feedback').textContent=ideaError;return;}
+  $('playStyle').value=playStyle;styleChanged();
   if(!suitableText(text,300)){ $('feedback').textContent='Опиши игру без грубых слов, опасных тем и личных данных.';return; }
   input.value=text;$('difficulty').value=difficulty;
   input.dispatchEvent(new Event('input'));
   $('feedback').textContent='';
-  if(missionIds(text).length>3){$('feedback').textContent='Оставь до трёх заданий для одной игры.';return;}
+  if(playStyle!=='free'&&missionIds(text).length>3){$('feedback').textContent='Оставь до трёх заданий для одной игры.';return;}
   let game;
-  try {game=prepareSeason(buildMissions(text,null,difficulty));}
+  try {game=playStyle==='free'?freeWorld(text,null,difficulty):prepareSeason(buildMissions(text,null,difficulty));}
   catch { $('feedback').textContent='У этих заданий не нашлось пути до финиша. Попробуй другую комбинацию.';return; }
   if(!game){$('feedback').textContent='Добавь одно из заданий под полем.';return;}
   session?.abort();
@@ -83,10 +94,10 @@ async function start(entry){
     if(signal.aborted)return;
     console.error(error);stop();$('feedback').textContent='Не удалось запустить 3D. Проверь поддержку WebGL.';return;
   }
-  saveRecent([entry,...recent.filter(item=>item.text!==text)].slice(0,8));
+  saveRecent([entry,...recent.filter(item=>item.text!==text||(item.playStyle||"story")!==playStyle)].slice(0,8));
 }
 $('back').onclick=stop;
 $('restart').onclick=()=>start(active);
 $('connect').onclick=()=>location.href=location.hostname==='offline.igrolab.invalid'?'https://offline.igrolab.invalid/connect':'/';
-document.querySelector('#studio form').onsubmit=e=>{e.preventDefault();start({text:input.value.trim().replace(/\s+/gu,' '),difficulty:$('difficulty').value});};
+document.querySelector('#studio form').onsubmit=e=>{e.preventDefault();start({playStyle:$('playStyle').value,text:input.value.trim().replace(/\s+/gu,' '),difficulty:$('difficulty').value});};
 display();

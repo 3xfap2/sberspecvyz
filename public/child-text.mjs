@@ -32,3 +32,27 @@ export function suitableText(value, maxLength) {
     .replace(/[е3]/gu,'e').replace(/х/gu,'x').replace(/р/gu,'p').replace(/с/gu,'c');
   return !english.test(en);
 }
+
+// Apply to requests for games and edits only. Dialogue, names and story text
+// still use suitableText independently.
+export const ideaError='Здесь мы создаём игры. Опиши героя, место или действие. Например, робот ищет кристаллы на Луне.';
+export function offTopic(value){
+  if(typeof value!=='string')return false;
+  const s=value.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\p{M}]/gu,'').replace(/ё/g,'е')
+    .replace(/[^\p{L}\p{N}+#]+/gu,' ').trim();
+  const compact=s.replaceAll(' ','');
+  const software=/(?:python|п[аи]й?тон|javascript|джаваскрипт|typescript|c\+\+|c#|html|пхп|php|java|(?:^| )(?:js|css|sql|go|си шарп)(?: |$))/u;
+  const dev=/(?:вайбкод|vibecod|написать|напиши|писать|сдела[йт]|разработ|созда[йт]|создать|реализуй|сгенерируй|запрограммируй|программировать|закод|кодить|кодинг|write|build|create|make|develop|code)/u;
+  const artifact=/(?:^| )(?:бот(?:а|ов|у)?|чат ?бота?|телеграм ?бота?|тг ?бота?|сайт[аы]?|лендинг|приложение|скрипт\p{L}*|программ[ау]|исходник\p{L}*|код|алгоритм|нейросеть|парсер|website|app|script|bot|chatbot|code)(?: |$)/u;
+  const game=/(?:^| )(?:игр[ауеы]|играть|квест|симулятор|приключени\p{L}*|гонк\p{L}*|уровень|game|quest)(?: |$)/u.test(s);
+  if(/(?:вайбкод|vibecod|telegrambot|телеграмбот|чатбот|тгбот)/u.test(compact)&&(!game||software.test(s)))return true;
+  if(software.test(s)&&(dev.test(s)||artifact.test(s)||/(?:на |in |using )(?:python|пайтон|javascript|html|c\+\+)/u.test(s)))return true;
+  if(/(?:напиши|покажи|пришли|дай|выведи|сгенерируй|write|give)(?:мне|исходный|пример|the|source)*(?:код(?:на|для|программ)|скрипт|программу|исходник|script|sourcecode)/u.test(compact))return true;
+  if(/(?:^| )(?:добавь|сделай|создай) (?:мне )?бота (?:в команду|соперника|напарника|для матча)/u.test(s))return false;
+  if(/(?:^| )(?:напиши|сделай|создай|разработай|сгенерируй|build|write|create) (?:мне |для меня |a )?(?:бота|скрипт|сайт|приложение|программу|чат бота|телеграм бота|bot|script|website)(?: |$)/u.test(s))return true;
+  if(/^(?:помоги |хочу )?(?:написать|сделать|создать|разработать|настрой|собери|сверстай|придумай) (?:мне )?(?:бота|скрипт|сайт|приложение|программу|чат бота|телеграм бота)(?: |$)/u.test(s))return true;
+  if(game||/(?:код от|код двери|код замка|бота в команду|бота соперника)/u.test(s))return false;
+  if(/^(?:бот|сайт|скрипт|приложение|код) (?:для |на )/u.test(s))return true;
+  return dev.test(s)&&artifact.test(s)||/^(?:реши|напиши|сделай|переведи|составь|ответь на) (?:мне )?(?:задачу|пример|уравнение|реферат|эссе|сочинение|письмо|текст|домашку|вопрос|презентацию)/u.test(s)
+    ||/^(?:сколько будет|какая погода|кто такой|что такое|расскажи анекдот|переведи на |объясни как )/u.test(s);
+}

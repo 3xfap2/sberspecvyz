@@ -20,8 +20,22 @@ function range(n,min,max){
 
 export const primitives=['ball','box','star','coin','ring','crystal','pizza','egg','goal','lava','tree','cloud','pad','battery','beam','water','shell','key','lamp','chick','pup','buddy','rock','aquarium','traffic','robot'];
 
+const padTimes=new WeakMap();
+export const padProgress=pad=>padTimes.get(pad)||0;
+const attached=new WeakSet();
+// Scripted deliveries follow the hero at a positive height. Vehicles
+// and props placed at their destination must remain rendered.
+export function isCarried(o){
+  return attached.has(o)&&o.y>0&&o.id!=='vehicle'&&!/^m[012]_taxi$/.test(o.id);
+}
+
 export function createProgram(code, allowedText = () => true) {
   if(typeof code!=='string'||!code.length||code.length>9000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\x60\\]/u.test(code)) fail('Формат кода');
+  // Upgrade only the old timed maze rules at load time, without rewriting saved games.
+  if(code.includes('route_')&&code.includes('maze')){
+    code=code.replace(/lift\("(m[012]_)door([012])",3\*\(1-floor\(t\/5\)%2\)\);/g,'')
+      .replace(/near\("(m[012]_step[012])",1\.5\)&&floor\(t\/5\)%2==0/g,'heldPad("$1")');
+  }
   const ast=parse(code,{ecmaVersion:2020,onComment:()=>fail('Пиши без комментариев')});
   const vars=new Map(), objects=new Map(), assets=new Set();
   const state={x:0,z:0,y:0,t:0,dt:0,action:0,dx:0,dz:0};
@@ -34,6 +48,8 @@ export function createProgram(code, allowedText = () => true) {
   const lanes=new Map();
   const spans=[];
   const solids=new Set();
+  let held=null,seconds=0,checked=false;
+  const mazeRows=[];
   let forwardX=0,forwardZ=1;
   const calls=new Map(Object.entries({
     flight(){if(!setup)fail('Полёт включается в setup');game.flight=true;},
@@ -103,6 +119,17 @@ export function createProgram(code, allowedText = () => true) {
       o.radius=range(r,0,4);
       if(r)solids.add(o);else solids.delete(o);
     },
+    heldPad(id){
+      const o=object(id);
+      if(o.model!=='pad'||!o.visible||game.focus!==o||state.y>0||state.dx||state.dz||
+          Math.max(Math.abs(state.x-o.x),Math.abs(state.z-o.z))>o.size/2)return false;
+      if(held!==o){held=o;seconds=0;}
+      if(!checked)seconds+=state.dt;
+      padTimes.set(o,Math.min(1,seconds));
+      checked=true;
+      game.inReach=o;
+      return seconds>=1-1e-9;
+    },
     near(id,r){
       const o=object(id);
       const close=o.visible && Math.hypot(state.x-o.x,state.z-o.z)<=range(r,.1,8);
@@ -111,9 +138,13 @@ export function createProgram(code, allowedText = () => true) {
     },
     visible(id){return object(id).visible;},
     ox(id){return object(id).x;}, oz(id){return object(id).z;},
-    move(id,x,z){Object.assign(object(id),{x:clamp(x),z:clamp(z)});},
+    move(id,x,z){
+      const o=object(id);
+      Object.assign(o,{x:clamp(x),z:clamp(z)});
+      attached.delete(o);
+    },
     lift(id,h){object(id).y=range(h,-1,12);}, turn(id,a){object(id).angle=number(a);},
-    hide(id){object(id).visible=false;}, show(id){object(id).visible=true;},
+    hide(id){const o=object(id);o.visible=false;attached.delete(o);}, show(id){object(id).visible=true;},
     focus(id){game.focus=object(id);},
     hint(s){game.hint=text(s);}, score(n){game.score=Math.round(number(n));},
     teleport(x,z){state.x=clamp(x);state.z=clamp(z);},
@@ -179,6 +210,15 @@ export function createProgram(code, allowedText = () => true) {
         const call=calls.get(n.callee.name);
         if(n.callee.type!=='Identifier'||!call||call.length!==n.arguments.length)fail('Проверь команду '+(n.callee.name||'и аргументы'));
         const args=n.arguments.map(sub);
+        // Only explicit move(id,x,z) attaches a prop. Delivery coordinates
+        // can coincide with the player without making the placed item disappear.
+        if(n.callee.name==='move'&&n.arguments[1].name==='x'&&n.arguments[2].name==='z'){
+          return ()=>{
+            const id=args[0]();
+            call(id,args[1](),args[2]());
+            attached.add(object(id));
+          };
+        }
         // Keep runtime checks strict. Only visual parameters can suggest a source edit.
         if(n.callee.name==='lift'||n.callee.name==='resize'){
           const {start,end}=n.arguments[1];
@@ -211,6 +251,12 @@ export function createProgram(code, allowedText = () => true) {
   if(functions.size!==2)fail('Нужны setup и tick');
   functions.get('setup')();
   if(!objects.size||!game.hint)fail('Установи объекты и hint в setup');
+  for(const o of solids){
+    if(/^m[012]_door[012]$/.test(o.id)&&o.model==='beam'){
+      const wall=objects.get(o.id.replace('door','wall')+'x2');
+      if(wall)mazeRows.push({door:o,center:wall.x});
+    }
+  }
   setup=false;
   const tick=functions.get('tick');
   game.step=(dx,dz,action,dt,jump=false)=>{
@@ -226,6 +272,11 @@ export function createProgram(code, allowedText = () => true) {
         x=clamp(o.x+(x-o.x)*o.radius/d);
         z=clamp(o.z+(z-o.z)*o.radius/d);
       }
+    }
+    // Round collision bounds leave gaps between adjacent wall segments.
+    for(const {door,center} of mazeRows){
+      if((state.z<door.z)===(z<door.z)||Math.abs(x-center)>7.5)continue;
+      if(door.visible||Math.abs(x-door.x)>1.45)z=state.z;
     }
     // Only the built part of a crossing supports the player. Slide along its edges.
     for(const beams of spans){
@@ -271,13 +322,23 @@ export function createProgram(code, allowedText = () => true) {
       v.vz*=Math.abs(o.z)===game.radius?-.65*drag:drag;
     }
     game.inReach=null;
+    checked=false;
     tick();
+    if(!checked&&held){padTimes.delete(held);held=null;seconds=0;}
   };
   return game;
 }
 
 // Generation, demo playback and server assessment use the same bounded navigation.
 export function walkTo(game,goal,run,analog=false){
+  // Cross the last unlocked doorway before turning toward the next plate.
+  const next=/^(m[012]_)(step1|step2|exit)$/.exec(goal.id);
+  if(next){
+    const door=game.objects.get(next[1]+'door'+({step1:0,step2:1,exit:2}[next[2]]));
+    if(door&&!door.visible&&game.state.z<door.z+.5){
+      walkTo(game,{x:door.x,z:door.z+.7},run,analog);
+    }
+  }
   let best=Infinity,stuck=0,side=0,sx=0,sz=0;
   for(let i=0;i<Math.ceil(game.radius*10)+10&&!game.ended&&!game.waiting;i++){
     const dx=goal.x-game.state.x,dz=goal.z-game.state.z,d=Math.hypot(dx,dz);

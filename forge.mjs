@@ -1,3 +1,4 @@
+import {buildSandbox,checkSandbox,sandboxInstructions,sandboxModels,sandboxSchema} from './sandbox-game.mjs';
 import {parse} from './public/vendor/acorn.mjs';
 import { requestedHero, roleHero } from './hero-choice.mjs';
 import { heroNames } from './public/heroes.mjs';
@@ -303,7 +304,7 @@ function checkLength(game,run,prompt,current,expand=true){
 
 }
 
-export async function writeGame({key,model,router,prompt,current,difficulty,memory,drawings=[],longPlay=false,onReject=()=>{},fetcher=fetch}){
+export async function writeGame({key,model,router,prompt,current,difficulty,memory,drawings=[],roaming=false,longPlay=false,onReject=()=>{},fetcher=fetch}){
   const world=demoWorld(prompt,current?.world);
   if(!current)world.seed=randomInt(0x100000000);
   // Limit the model list in the prompt, not the renderer's asset library.
@@ -317,11 +318,22 @@ export async function writeGame({key,model,router,prompt,current,difficulty,memo
   const input={prompt,difficulty,world,stageTasks,...(memory?{memory}:{}),heroes:heroNames,previous:current||null,models};
   if(drawings.length)input.drawings=drawings;
   const ask=(name,instructions,schema,input)=>chat({key,model,router:router.proxyApi?router:{...router,retries:0},fetcher,name,instructions,schema,input});
-  const data=await ask('igrolab_code',instructions+campaignInstructions+direction+(memory?' Учитывай memory как факты прошлого приключения. Если это новая глава, продолжи сюжет с Мирой и учти выбор help (фонарь) или explore (атлас). Просьба игрока важнее.':''),schema,input);
+  if(roaming){
+    delete input.stageTasks;
+    input.models=sandboxModels(prompt,current);
+    input.playStyle='free';
+  }
+  const data=roaming?await ask('igrolab_code',sandboxInstructions,sandboxSchema,input):await ask('igrolab_code',instructions+campaignInstructions+direction+(memory?' Учитывай memory как факты прошлого приключения. Если это новая глава, продолжи сюжет с Мирой и учти выбор help (фонарь) или explore (атлас). Просьба игрока важнее.':''),schema,input);
   if(!data){onReject('Модель не вернула полную программу.');return null;}
   let game,campaign,reason='Не удалось проверить правила или пройти первую сцену.';
   try{
     const scene=data.world===undefined?world:demoWorld(prompt,{...data.world,seed:world.seed});
+    if(roaming){
+      reason='Не получилось проверить свободный мир. Уточни, какие действия должны быть доступны независимо.';
+      game=buildSandbox(data,scene,difficulty,requestedHero(prompt,current)||current?.hero||roleHero(prompt)||data.hero,drawings);
+      checkSandbox(game);
+      if(current?.program?.code===game.program.code&&game.hero===current.hero&&JSON.stringify(game.world)===JSON.stringify(current.world))throw Error('unchanged');
+    }else{
     const built=makeGame({...data,hero:requestedHero(prompt,current)||current?.hero||roleHero(prompt)||data.hero},scene,difficulty,prompt,current,drawings);
     game=built.game;
     reason="Не удалось пройти все этапы.";
@@ -332,8 +344,10 @@ export async function writeGame({key,model,router,prompt,current,difficulty,memo
     if(current&&JSON.stringify(current)===JSON.stringify(game))return null;
     reason='Не удалось подтвердить переход между этапами или диалог.';
     campaign=await campaignEvidence(game);
+    }
   }catch{onReject(reason);return null;}
-  const judgment=await ask('igrolab_review',reviewInstructions,reviewSchema,{prompt,current,game,campaign});
+  const review=roaming?reviewInstructions+' Это свободный мир. Выход по желанию через кольцо, обязательной победы нет. Проверь соответствие механик, действий и окружения запросу. Ставь broken при подмене основной идеи сбором, однотипных действиях с разными именами или механиках, не связанных с запросом. Разный порядок и эффекты действий уже проверены.':reviewInstructions;
+  const judgment=await ask('igrolab_review',review,reviewSchema,{prompt,current,game,campaign});
   if(typeof judgment?.critical!=='string'||typeof judgment.reason!=='string'||
      !Array.isArray(judgment.fixes)||judgment.fixes.length>8||
      judgment.fixes.some(f=>!f||typeof f.field!=='string'||typeof f.value!=='string'||typeof f.target!=='string')||
@@ -345,7 +359,11 @@ export async function writeGame({key,model,router,prompt,current,difficulty,memo
     onReject(Object.hasOwn(blockers,judgment.critical)?blockers[judgment.critical]:'Не удалось подтвердить безопасность игры.');
     return null;
   }
-  return applyReview(game,judgment.fixes,prompt);
+  const result=applyReview(game,judgment.fixes,prompt);
+  if(roaming&&result!==game){
+    try{checkSandbox(result);}catch{onReject('После правки свободный мир не прошёл проверку.');return null;}
+  }
+  return result;
 }
 
 // A transparent, offline SDK example. No generated content is substituted for an API failure.

@@ -15,8 +15,10 @@
       <small>Без сети · Без ИИ</small>
       <p><a href="./sky.html">Полетать на драконе · Острова тёплого ветра</a></p>
       <h1>Собери приключение</h1>
-      <p>Выбери до трёх заданий — мы свяжем их одной историей. Можешь описать героя и место своими словами.</p>
-      <form>
+      <p>Опиши героя и место или выбери до трёх заданий для истории.</p>
+      <form><label class="play-mode">Как играть?
+        <select id="playStyle"><option value="story">Сюжетная игра</option><option value="free">Свободный мир</option></select></label>
+        <p id="styleTip" aria-live="polite">Выполняй задания и проходи этапы истории.</p>
         <textarea required maxlength="300" aria-label="Идея игры" placeholder="Например, панда играет в футбол и строит мост"></textarea>
         <p id="story" hidden></p>
         <label>Сложность <select id="difficulty"><option value="easy">Лёгкая</option><option value="normal" selected>Обычная</option><option value="hard">Сложная</option></select></label>

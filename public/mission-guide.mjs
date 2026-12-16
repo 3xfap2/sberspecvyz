@@ -1,5 +1,7 @@
 // The camera looks along +Z at yaw zero. Rotate the map with it.
-function miniMap(canvas,program,ground,world,compact){
+function miniMap(canvas,program,ground,world,compact,game){
+  const stations=game.program?.code?.startsWith('let roamingV2=1,')?new Set(game.program.test.map(s=>s.to)):null;
+  const free=!!stations||program.objects.has('gem7')&&program.objects.has('treasure');
   const ctx=canvas.getContext('2d');
   const radius=program.radius;
   canvas.width=canvas.height=256;
@@ -9,7 +11,12 @@ function miniMap(canvas,program,ground,world,compact){
     if(t<next)return;
     next=t+(compact?.16:.1);
     const distance=Math.hypot(target.x-x,target.z-z);
-    const scale=104/Math.max(14,distance);
+    let extent=free?38:14;
+    if(stations)for(const id of stations){
+      const o=program.objects.get(id);
+      if(o?.visible)extent=Math.max(extent,Math.hypot(o.x-x,o.z-z));
+    }
+    const scale=104/Math.max(extent,distance);
     ctx.setTransform(1,0,0,1,128,128);
     ctx.fillStyle='#414777';ctx.fillRect(-128,-128,256,256);
     ctx.rotate(-yaw);
@@ -22,6 +29,16 @@ function miniMap(canvas,program,ground,world,compact){
         const goal=o.model==="goal";
         ctx.fillRect(px(o.x)-(goal?3*scale:7),py(o.z)-5,goal?6*scale:14,10);continue;
       }
+      if(stations?.has(o.id)&&o.visible){
+        ctx.fillStyle=o.id==='fw_exit'?'#ff5943':'#75faff';
+        ctx.beginPath();ctx.arc(px(o.x),py(o.z),9,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#37275f';ctx.lineWidth=2;ctx.stroke();continue;
+      }
+      if(free&&!stations&&o.visible&&/^(gem[0-7]|treasure|spring|friend|ball)$/.test(o.id)){
+        ctx.fillStyle=['treasure','spring'].includes(o.id)?'#ff8b38':o.id.startsWith('gem')?'#ffdf36':'#75faff';
+        ctx.beginPath();ctx.arc(px(o.x),py(o.z),o.id==='treasure'?11:7,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#37275f';ctx.lineWidth=2;ctx.stroke();continue;
+      }
       if(!o.visible||o===target||o.size<2.5)continue;
       ctx.fillStyle=o.model.startsWith('building_')?'#625078':'#257866';
       const size=Math.max(6,Math.min(18,o.size*scale*.72));
@@ -33,8 +50,8 @@ function miniMap(canvas,program,ground,world,compact){
     }
     const tx=px(target.x),ty=py(target.z);
     ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.setLineDash([6,5]);
-    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=program.match?'#111636':'#ff5943';ctx.beginPath();ctx.arc(tx,ty,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+    if(!free){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(tx,ty);ctx.stroke();}ctx.setLineDash([]);
+    ctx.fillStyle=program.match?'#111636':stations&&target.id!=='fw_exit'?'#75faff':'#ff5943';ctx.beginPath();ctx.arc(tx,ty,13,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.rotate(yaw);
     if(distance<3.6){ctx.strokeStyle='#ff5943';ctx.beginPath();ctx.arc(0,0,23,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#fff';}
     ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(14,14);ctx.lineTo(0,8);ctx.lineTo(-14,14);ctx.closePath();
@@ -59,9 +76,9 @@ export function missionGuide({program,game,controls,goal,signal,world,compact},g
   }
   const map=element('div','mission-map');
   const radar=element('canvas','mission-radar',map);
-  radar.setAttribute('aria-label',program.match?'Мяч чёрный, ты в центре. Бей в красные ворота.':'Мини-карта. Ты в центре, цель отмечена красным.');
+  radar.setAttribute('aria-label',game.program?.code?.startsWith('let roamingV2=1,')?'Мини-карта. Бирюзовые точки — занятия, красная — выход.':program.match?'Мяч чёрный, ты в центре. Бей в красные ворота.':'Мини-карта. Ты в центре, цель отмечена красным.');
   const distance=element('span','mission-distance',map);
-  const draw=miniMap(radar,program,ground,world,compact);
+  const draw=miniMap(radar,program,ground,world,compact,game);
   const tip=element('div','mission-tip');
   const chat=element('div','mission-chat');
   for(const panel of [tip,chat]){panel.hidden=true;panel.setAttribute('role','status');}
@@ -115,7 +132,7 @@ export function missionGuide({program,game,controls,goal,signal,world,compact},g
       shown=true;tip.hidden=false;tipUntil=state.t+4;
     }
     if(!ready||state.t>=tipUntil)tip.hidden=true;
-    if(acted&&previous&&previous!==focus&&!program.waiting){
+    if(acted&&previous&&(previous!==focus||previous===program.inReach&&game.program?.code.startsWith('let roamingV2=1,'))&&!program.waiting){
       const lines=game.director?.cast.find(c=>c.id===previous.id)?.lines??(previous.id==='lens'&&program.objects.has('harbor')?
         ['Капитан','Я вижу берег! Нужен ещё один сигнал.','Как его подать?','Принеси линзу к башне и включи свет.']:
         previous.id==='m0_light'?

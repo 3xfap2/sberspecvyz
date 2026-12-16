@@ -1,3 +1,5 @@
+import {freeWorld,isFree} from './public/free-world.mjs';
+import {offTopic,ideaError} from './public/child-text.mjs';
 import { ledger, paidScope, bindPayment, completePayment, supported } from './payments.mjs';
 import {draftStore} from './drafts.mjs';
 import {prepareSeason} from './public/season.mjs';
@@ -313,8 +315,14 @@ export function app({
         let body;
         try { body = await readJson(request, ['/api/v1/games','/api/v1/game-specs'].includes(path) ? 32768 : 8192); }
         catch { error(response, 400, 'Запрос не удалось прочитать. Попробуй ещё раз.'); return; }
+        if((path==='/api/v1/game-specs'||path==='/api/v1/game-object-edits')&&offTopic(body.prompt)||
+           path==='/api/v1/game-inspiration'&&offTopic(body.reference))return error(response,422,ideaError);
+        const roaming=path==='/api/v1/game-specs'&&(body.playStyle==='free'||isFree(body.current));
         const alternative=path==='/api/v1/game-specs'&&body.localAlternative===true;
-        const key=alternative||(store&&body.useCloud!==true)?'':configuredKey;
+        if(roaming&&body.current!=null&&!isFree(body.current))return error(response,422,'Выбери свободный мир при создании новой игры.');
+        const wantsFreeAI=roaming&&body.useCloud===true&&!alternative;
+        if(wantsFreeAI&&(!configuredKey||!router))return error(response,503,'ИИ для свободного мира сейчас недоступен. Попробуй позже.');
+        const key=(roaming&&!wantsFreeAI)||alternative||(store&&body.useCloud!==true)?'':configuredKey;
         if(!key&&request.headers['x-igrolab-poll']==='1')return error(response,503,'Сейчас нельзя проверить результат ИИ. Попробуй позже.');
         if(key&&['/api/v1/game-specs','/api/v1/game-inspiration','/api/v1/game-surprise'].includes(path)){
           const id=body.requestId??(fixture?randomUUID():null);
@@ -404,6 +412,14 @@ export function app({
           if (!suitableText(prompt, 300) || (body.current != null && !current)) {
             error(response, 422, 'Используй короткое описание без ссылок, контактов и неподходящих тем.'); return;
           }
+          if(roaming&&!wantsFreeAI){
+            if(current?.program?.code.startsWith('let roamingV2=1,'))return error(response,422,'Для правки этого мира включи ИИ. Старая версия сохранена.');
+            const status=await generationStatus();
+            if(status!==200)return generationError(status);
+            const game=parseGame(freeWorld(prompt,current,body.difficulty===undefined&&current?current.difficulty:difficulty));
+            if(!game)return error(response,422,'Не удалось собрать мир. Попробуй другое описание.');
+            return respond(response,200,{data:{game,source:'demo'}});
+          }
           if(alternative){
             if(current||body.worldId)return error(response,422,'Открой создание новой игры.');
             const status=await generationStatus();
@@ -424,7 +440,7 @@ export function app({
           const live = Boolean(router && key && (!current || current.program));
           const missions = current ? savedMissions(current) : missionIds(prompt);
           const mixed = Boolean(missions.length && (current || missions.length>1 || missions[0]!=='pizza'));
-          if (!key && mixed && missionIds(prompt,missions).length>3) {
+          if (!roaming && !key && mixed && missionIds(prompt,missions).length>3) {
             error(response,422,'Выбери до трёх заданий для одной игры.'); return;
           }
           const demo = !key && (current?.program || (!current && missions.length));
@@ -440,7 +456,7 @@ export function app({
             let game,rejection;
             try {
               const drawings=['hero','enemy','item','decor'].filter(k=>Array.isArray(body.drawings)&&body.drawings.includes(k));
-              game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,drawings,longPlay:true,onReject:message=>{rejection=message;}}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
+              game=live ? await generateCode({key,model,router,prompt,current,difficulty:level,memory,drawings,roaming,longPlay:!roaming,onReject:message=>{rejection=message;}}) : mixed ? buildMissions(prompt,current,level) : kitchenDemo(prompt,current,level);
             } catch (failure) {
               if(failure instanceof GenerationError && failure.accessDenied)
                 return respond(response,502,{error:{message:failure.message,code:'provider_access_denied'}});
